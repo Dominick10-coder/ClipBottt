@@ -1,0 +1,1901 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClipBot</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CradialGradient id='g'%3E%3Cstop offset='0' stop-color='%23fff7c2'/%3E%3Cstop offset='.55' stop-color='%23ffb020'/%3E%3Cstop offset='1' stop-color='%23ff6a00'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cg stroke='%23ff9a1f' stroke-width='5' stroke-linecap='round'%3E%3Cpath d='M32 3v9M32 52v9M3 32h9M52 32h9M11 11l6 6M47 47l6 6M53 11l-6 6M17 47l-6 6'/%3E%3C/g%3E%3Ccircle cx='32' cy='32' r='15' fill='url(%23g)'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --space: #07060d; --space-2: #140b1f; --panel: rgba(255, 196, 92, 0.06); --panel-2: rgba(255, 170, 60, 0.10);
+    --edge: rgba(255, 186, 80, 0.22); --edge-hot: rgba(255, 170, 40, 0.65);
+    --text: #fff3e0; --muted: #d4b996; --dim: #9c8467;
+    --corona: #ffd36b; --flare: #ff7a18; --ember: #ff4d2e; --dawn: #ffb347; --eclipse: #6b5d73;
+    --orbit: rgba(255, 200, 120, 0.16); --chip: rgba(255, 180, 70, 0.12);
+    --shadow: 0 10px 40px rgba(255, 120, 20, 0.08);
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --space: #fff6e5; --space-2: #ffd9a8; --panel: rgba(255, 255, 255, 0.72); --panel-2: rgba(255, 250, 240, 0.9);
+      --edge: rgba(230, 140, 30, 0.25); --edge-hot: rgba(230, 110, 0, 0.6);
+      --text: #3a1d05; --muted: #7a4a1c; --dim: #a77a4b;
+      --corona: #ffb300; --flare: #f26a00; --ember: #d93b1a; --dawn: #f59e0b; --eclipse: #8d7b86;
+      --orbit: rgba(200, 110, 20, 0.22); --chip: rgba(255, 170, 60, 0.18);
+      --shadow: 0 10px 30px rgba(200, 100, 0, 0.12);
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; color: var(--text); font: 15px/1.5 Inter, system-ui, "Segoe UI", sans-serif;
+    background: radial-gradient(1200px 700px at 50% -260px, rgba(255, 150, 40, 0.28), transparent 70%),
+                linear-gradient(180deg, var(--space-2), var(--space) 520px);
+    background-color: var(--space); min-height: 100vh; overflow-x: hidden;
+  }
+  /* starfield (dark) / drifting sun-dust (light) */
+  body::before, body::after {
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background-image:
+      radial-gradient(1.5px 1.5px at 20px 30px, #fff8, transparent), radial-gradient(1px 1px at 120px 80px, #ffe9b8aa, transparent),
+      radial-gradient(1.2px 1.2px at 220px 160px, #fff9, transparent), radial-gradient(1px 1px at 300px 40px, #ffd59a99, transparent),
+      radial-gradient(1.6px 1.6px at 380px 210px, #fff7, transparent), radial-gradient(1px 1px at 60px 250px, #ffe3a6aa, transparent);
+    background-size: 420px 300px; animation: twinkle 7s ease-in-out infinite alternate;
+  }
+  body::after { background-size: 610px 470px; background-position: 140px 90px; animation-duration: 11s; opacity: .7; }
+  @media (prefers-color-scheme: light) { body::before, body::after { opacity: .35; filter: sepia(1) saturate(3) hue-rotate(-15deg); } }
+  @keyframes twinkle { from { opacity: .35; } to { opacity: .9; } }
+
+  .wrap { position: relative; z-index: 1; max-width: 1040px; margin: 0 auto; padding: 0 16px; }
+
+  /* ---------------- header / solar system ---------------- */
+  header { padding: 22px 0 6px; }
+  .brand { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  h1 { font: 800 28px/1.1 Sora, Inter, sans-serif; margin: 0; letter-spacing: -.02em;
+       background: linear-gradient(92deg, var(--corona), var(--flare) 55%, var(--ember)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .tagline { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .clock { font: 600 13px Sora, sans-serif; color: var(--muted); text-align: right; }
+  .clock b { color: var(--corona); font-size: 15px; }
+
+  .system { position: relative; height: 290px; margin: 10px 0 4px; overflow: hidden; max-width: 100%; }
+  .wrap, main, .card > div { min-width: 0; }
+  .title, .why, .rays li { overflow-wrap: anywhere; }
+  .sun {
+    position: absolute; left: 50%; top: 50%; width: 92px; height: 92px; margin: -46px 0 0 -46px; border-radius: 50%;
+    background: radial-gradient(circle at 38% 35%, #fffbe0 0 12%, #ffe066 30%, #ffa41b 62%, #ff5e0e 100%);
+    box-shadow: 0 0 40px 12px rgba(255, 170, 40, .55), 0 0 120px 40px rgba(255, 110, 20, .28);
+    animation: pulse 4.5s ease-in-out infinite; z-index: 3; display: grid; place-items: center;
+    font: 800 13px Sora, sans-serif; color: #7a2b00; text-align: center; line-height: 1.1;
+  }
+  .sun::before { /* rotating corona rays */
+    content: ""; position: absolute; inset: -34px; border-radius: 50%; z-index: -1;
+    background: repeating-conic-gradient(from 0deg, rgba(255, 200, 80, .55) 0 4deg, transparent 4deg 15deg);
+    -webkit-mask: radial-gradient(circle, transparent 46px, #000 48px, transparent 80px);
+            mask: radial-gradient(circle, transparent 46px, #000 48px, transparent 80px);
+    animation: spin 40s linear infinite;
+  }
+  @keyframes pulse { 50% { box-shadow: 0 0 56px 18px rgba(255, 180, 50, .7), 0 0 160px 60px rgba(255, 110, 20, .32); } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .orbit { position: absolute; left: 50%; top: 50%; border: 1px dashed var(--orbit); border-radius: 50%;
+           animation: spin linear infinite; z-index: 2; }
+  .planet { position: absolute; left: 50%; top: 0; transform: translate(-50%, -50%); cursor: pointer; }
+  .planet-body { display: grid; place-items: center; border-radius: 50%; border: 0; padding: 0; cursor: pointer;
+                 box-shadow: inset -6px -6px 12px rgba(0,0,0,.35), 0 0 14px rgba(255, 190, 90, .35);
+                 animation: spin linear infinite reverse; transition: transform .2s; }
+  .planet-body:hover, .planet-body:focus-visible { scale: 1.18; outline: 2px solid var(--corona); outline-offset: 3px; }
+  .planet-label { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 6px; white-space: nowrap;
+                  font: 600 11.5px Sora, sans-serif; color: var(--text); background: rgba(0,0,0,.35); padding: 1px 8px; border-radius: 999px;
+                  backdrop-filter: blur(4px); }
+  @media (prefers-color-scheme: light) { .planet-label { background: rgba(255,255,255,.75); } }
+  .planet-body.on { outline: 2px solid var(--corona); outline-offset: 4px; }
+  .moons { position: absolute; top: -6px; right: -8px; min-width: 18px; height: 18px; border-radius: 999px; background: var(--flare);
+           color: #fff; font: 700 10.5px Sora, sans-serif; display: grid; place-items: center; padding: 0 5px; }
+  .no-planets { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); color: var(--muted); font-size: 13px; white-space: nowrap; }
+
+  /* ---------------- instruments ---------------- */
+  .instruments { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 6px 0 14px; }
+  .gauge { background: var(--panel); border: 1px solid var(--edge); border-radius: 14px; padding: 10px 12px; backdrop-filter: blur(8px); box-shadow: var(--shadow); }
+  .gauge .k { font-size: 11.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--dim); }
+  .gauge .v { font: 700 20px Sora, sans-serif; margin-top: 2px; }
+  .fuel { height: 7px; border-radius: 999px; background: rgba(255,255,255,.08); margin-top: 7px; overflow: hidden; }
+  @media (prefers-color-scheme: light) { .fuel { background: rgba(120, 60, 0, .1); } }
+  .gauge .sub { font-size: 12px; color: var(--dim); margin-top: 5px; }
+  .fuel > i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--corona), var(--flare), var(--ember)); transition: width .6s; }
+
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding: 10px 0; position: sticky; top: 0; z-index: 5;
+          background: linear-gradient(180deg, var(--space) 70%, transparent); }
+  .tabs button, .filter { border: 1px solid var(--edge); background: var(--panel); color: var(--text); border-radius: 999px;
+                          padding: 6px 14px; cursor: pointer; font: 600 13px Sora, sans-serif; backdrop-filter: blur(8px); }
+  .tabs button:hover { border-color: var(--edge-hot); }
+  .tabs button.on { background: linear-gradient(92deg, var(--corona), var(--flare)); color: #3b1500; border-color: transparent;
+                    box-shadow: 0 0 18px rgba(255, 150, 30, .45); }
+  .filter { display: none; background: var(--chip); }
+  .filter.show { display: inline-flex; gap: 6px; align-items: center; }
+
+  /* ---------------- moment cards ---------------- */
+  .card { position: relative; display: grid; grid-template-columns: 78px 1fr; gap: 16px; padding: 16px; margin-bottom: 14px;
+          background: linear-gradient(135deg, var(--panel-2), var(--panel)); border: 1px solid var(--edge); border-radius: 18px;
+          box-shadow: var(--shadow); backdrop-filter: blur(10px); transition: transform .2s, border-color .2s, box-shadow .2s;
+          animation: rise .5s ease-out both; }
+  .card:hover { transform: translateY(-2px); border-color: var(--edge-hot); box-shadow: 0 12px 44px rgba(255, 130, 20, .18); }
+  .card.flare { border-color: rgba(255, 150, 40, .55); }
+  .card.flare::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none;
+                       background: radial-gradient(400px 120px at 0 0, rgba(255, 170, 40, .16), transparent 70%); }
+  @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+
+  .score-sun { position: relative; width: 70px; height: 70px; margin: 4px auto 0; border-radius: 50%; display: grid; place-items: center;
+               font: 800 22px Sora, sans-serif; color: #4a1800; z-index: 0; }
+  .score-sun::before { content: ""; position: absolute; inset: -12px; border-radius: 50%; z-index: -1;
+                       background: repeating-conic-gradient(var(--ray) 0 6deg, transparent 6deg 20deg);
+                       -webkit-mask: radial-gradient(circle, transparent 34px, #000 36px, transparent 47px);
+                               mask: radial-gradient(circle, transparent 34px, #000 36px, transparent 47px);
+                       animation: spin var(--spin, 30s) linear infinite; opacity: var(--ray-o, .9); }
+  .tier-flare { background: radial-gradient(circle at 35% 32%, #fffbe0, #ffd84a 35%, #ff9a1a 70%, #ff5a10);
+                box-shadow: 0 0 26px 6px rgba(255, 150, 30, .55); --ray: #ffc24a; --spin: 14s; }
+  .tier-rising { background: radial-gradient(circle at 35% 32%, #fff6d6, #ffcf6b 45%, #f09a2a);
+                 box-shadow: 0 0 16px 2px rgba(255, 170, 60, .35); --ray: #ffcf7a; --spin: 30s; --ray-o: .6; }
+  .tier-eclipse { background: radial-gradient(circle at 60% 60%, #2a2230 55%, #4c3e55);
+                  box-shadow: 0 0 0 2px rgba(255, 190, 110, .55), 0 0 16px rgba(255, 170, 70, .25); color: #ffd9a0; --ray: rgba(255,190,110,.35); --spin: 60s; --ray-o: .5; }
+  .tier-name { text-align: center; font: 600 11px Sora, sans-serif; color: var(--muted); margin-top: 12px; }
+  .by { text-align: center; font-size: 10.5px; color: var(--dim); }
+
+  .top { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; align-items: baseline; }
+  .name { font: 700 16px Sora, sans-serif; }
+  .when { color: var(--dim); font-size: 12.5px; }
+  .title { font-size: 15.5px; margin: 3px 0 8px; }
+  .chip { display: inline-flex; align-items: center; gap: 4px; background: var(--chip); border: 1px solid var(--edge); border-radius: 999px;
+          padding: 1px 10px; font-size: 12px; margin: 2px 6px 2px 0; color: var(--text); }
+  .why { margin-top: 8px; color: var(--muted); }
+  .rays { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+  .rays li { position: relative; padding: 7px 12px 7px 34px; border-radius: 12px; font-weight: 500;
+             background: linear-gradient(90deg, rgba(255, 180, 60, .16), transparent); border-left: 3px solid var(--flare); }
+  .rays li::before { content: "☀"; position: absolute; left: 11px; top: 6px; color: var(--corona); }
+  .note { margin-top: 8px; font-size: 13px; color: var(--dawn); }
+  .note.eclipse { color: var(--muted); }
+  details { margin-top: 10px; } summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+  pre { white-space: pre-wrap; font: 12.5px/1.5 ui-monospace, Consolas, monospace; background: rgba(0,0,0,.25); color: var(--text);
+        border: 1px solid var(--edge); border-radius: 10px; padding: 10px; margin: 8px 0 0; max-height: 260px; overflow: auto; }
+  @media (prefers-color-scheme: light) { pre { background: rgba(255, 240, 215, .7); } }
+  .actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .actions a, .actions button { font: 600 12.5px Sora, sans-serif; border: 1px solid var(--edge); background: transparent; color: var(--text);
+                                padding: 6px 12px; border-radius: 10px; text-decoration: none; cursor: pointer; transition: all .15s; }
+  .actions a:hover, .actions button:hover:not([disabled]) { border-color: var(--edge-hot); background: var(--chip); }
+  .actions .primary { background: linear-gradient(92deg, var(--corona), var(--flare)); color: #3b1500; border-color: transparent; }
+  .actions button[disabled] { opacity: .45; cursor: not-allowed; }
+
+  .empty { text-align: center; padding: 56px 0; color: var(--muted); }
+  .empty .horizon { width: 120px; height: 60px; margin: 0 auto 14px; border-radius: 120px 120px 0 0; overflow: hidden; position: relative;
+                    border-bottom: 2px solid var(--edge-hot); }
+  .empty .horizon::before { content: ""; position: absolute; left: 20px; right: 20px; top: 18px; height: 80px; border-radius: 50%;
+                            background: radial-gradient(circle at 50% 40%, #fff3c0, #ffb02e 55%, #ff6a10); animation: dawn 3s ease-in-out infinite alternate; }
+  @keyframes dawn { from { transform: translateY(14px); } to { transform: translateY(0); } }
+  footer { text-align: center; color: var(--dim); font-size: 12px; padding: 18px 0 30px; }
+
+  /* ---------------- clip studio (modal) ---------------- */
+  .modal { position: fixed; inset: 0; z-index: 50; display: grid; place-items: start center; overflow-y: auto; padding: 24px 12px;
+           background: rgba(10, 5, 0, .72); backdrop-filter: blur(6px); }
+  .modal[hidden] { display: none; }
+  .sheet { width: min(1100px, 100%); background: linear-gradient(160deg, var(--space-2), var(--space)); border: 1px solid var(--edge-hot);
+           border-radius: 22px; box-shadow: 0 0 60px rgba(255, 140, 20, .25); padding: 18px; animation: rise .3s ease-out both; }
+  .sheet-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .sheet-head h2 { margin: 0; font: 800 20px Sora, sans-serif; }
+  .x { all: unset; cursor: pointer; font-size: 22px; padding: 2px 10px; border-radius: 10px; color: var(--muted); }
+  .x:hover { background: var(--chip); color: var(--text); }
+  .studio { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px; }
+  .player { position: relative; aspect-ratio: 16/9; border-radius: 14px; overflow: hidden; border: 1px solid var(--edge); background: #000; }
+  .player iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .field { margin-bottom: 14px; }
+  .field > label, .label { display: block; font: 600 12px Sora, sans-serif; text-transform: uppercase; letter-spacing: .07em; color: var(--dim); margin-bottom: 6px; }
+  .times { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .time { display: flex; align-items: center; gap: 4px; }
+  .time input { width: 100%; min-width: 0; }
+  input[type=text], textarea, select { background: var(--panel); color: var(--text); border: 1px solid var(--edge); border-radius: 10px;
+           padding: 8px 10px; font: 14px Inter, sans-serif; }
+  input[type=text]:focus, textarea:focus, select:focus { outline: 2px solid var(--corona); outline-offset: 1px; }
+  textarea { width: 100%; min-height: 110px; resize: vertical; line-height: 1.5; }
+  select { width: 100%; }
+  select option { background: var(--space-2); color: var(--text); }
+  .nudge { all: unset; cursor: pointer; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--edge); font: 600 12px Sora, sans-serif; white-space: nowrap; }
+  .nudge:hover { border-color: var(--edge-hot); background: var(--chip); }
+  .dur { font: 700 13px Sora, sans-serif; color: var(--corona); margin-top: 6px; }
+  .field.hooks-pick > label { text-transform: none; letter-spacing: 0; font: 500 14px/1.4 Inter, sans-serif; color: var(--text); }
+  .hooks-pick label { display: flex; gap: 8px; align-items: flex-start; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--edge);
+                      margin-bottom: 6px; cursor: pointer; background: var(--panel); }
+  .hooks-pick label:has(input:checked) { border-color: var(--edge-hot); background: linear-gradient(90deg, rgba(255, 180, 60, .18), transparent); }
+  .hooks-pick input[type=text] { flex: 1; min-width: 0; }
+  .btn-sun { all: unset; cursor: pointer; display: inline-flex; gap: 8px; align-items: center; padding: 11px 20px; border-radius: 12px;
+             font: 800 15px Sora, sans-serif; color: #3b1500; background: linear-gradient(92deg, var(--corona), var(--flare));
+             box-shadow: 0 0 22px rgba(255, 150, 30, .45); }
+  .btn-sun:hover { filter: brightness(1.07); }
+  .btn-sun[disabled] { opacity: .5; cursor: not-allowed; box-shadow: none; }
+  .msg { margin-top: 10px; font-size: 13.5px; color: var(--muted); }
+  .msg.bad { color: var(--ember); }
+  .msg.good { color: var(--dawn); }
+  .fc-wrap { position: relative; margin-top: 10px; border-radius: 12px; overflow: hidden; border: 1px solid var(--edge); cursor: crosshair;
+             user-select: none; touch-action: none; background: #000; }
+  .fc-wrap[hidden] { display: none; }
+  .fc-wrap img { display: block; width: 100%; pointer-events: none; }
+  .fc-box { position: absolute; border: 2px solid var(--corona); background: rgba(255, 200, 60, .14);
+            box-shadow: 0 0 0 9999px rgba(0, 0, 0, .45); pointer-events: none; }
+  .fc-box[hidden] { display: none; }
+  .fc-hint { font-size: 12.5px; color: var(--muted); margin-top: 6px; }
+  .result video { width: 100%; max-width: 300px; aspect-ratio: 9/16; border-radius: 14px; border: 1px solid var(--edge-hot); background: #000; display: block; margin-top: 10px; }
+  .spinner { display: inline-block; width: 14px; height: 14px; border-radius: 50%; vertical-align: -2px;
+             background: conic-gradient(var(--corona), var(--flare), transparent 70%); animation: spin 0.9s linear infinite;
+             -webkit-mask: radial-gradient(circle, transparent 4px, #000 5px); mask: radial-gradient(circle, transparent 4px, #000 5px); }
+
+  /* ---------------- clips tab ---------------- */
+  .clip-card { display: grid; grid-template-columns: 200px 1fr; gap: 16px; padding: 14px; margin-bottom: 14px; border-radius: 18px;
+               background: linear-gradient(135deg, var(--panel-2), var(--panel)); border: 1px solid var(--edge); box-shadow: var(--shadow); animation: rise .5s ease-out both; }
+  .clip-card video, .clip-card .ph { width: 200px; aspect-ratio: 9/16; border-radius: 12px; background: #000; border: 1px solid var(--edge);
+               display: grid; place-items: center; color: var(--muted); font-size: 13px; text-align: center; }
+  .chip.badge-draft { background: linear-gradient(92deg, var(--corona), var(--flare)); color: #3b1500; border-color: transparent; font-weight: 700; }
+  .actions .primary-soft { border-color: var(--edge-hot); background: linear-gradient(92deg, rgba(255, 200, 70, .25), rgba(255, 120, 20, .18)); }
+
+  .plats { display: grid; gap: 8px; }
+  .plat { display: flex; gap: 10px; align-items: flex-start; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--edge);
+          background: var(--panel); cursor: pointer; }
+  .plat:has(input:checked) { border-color: var(--edge-hot); background: linear-gradient(90deg, rgba(255, 180, 60, .18), transparent); }
+  .plat.off { opacity: .55; cursor: not-allowed; }
+  .plat small { color: var(--muted); }
+  #pm-final { max-height: 180px; }
+  .actions a:not(.primary) { display: inline-flex; align-items: center; }
+  @media (max-width: 640px) {
+    .studio { grid-template-columns: 1fr; }
+    .clip-card { grid-template-columns: 1fr; }
+    .clip-card video, .clip-card .ph { width: 100%; max-width: 280px; }
+    .instruments { grid-template-columns: 1fr; }
+    .system { height: 230px; transform: scale(.8); transform-origin: top center; margin-bottom: -40px; }
+    .card { grid-template-columns: 1fr; }
+    .score-sun { margin: 6px 0 0 12px; }
+    .tier-name, .by { text-align: left; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+
+  /* =====================================================================
+     OBSERVATORY THEME: a real product site over a photographic night sky.
+     One typeface (Geist), no boxes: a top bar, a full-bleed sky, then
+     plain rows separated by hairlines. Warm sunlight is the only accent.
+     ===================================================================== */
+  :root, :root:not([data-theme="light"]), :root[data-theme="light"] {
+    --bg: #04050b; --ink: #e6e9f2; --ink-2: #a3abc2; --ink-3: #6b7390;
+    --rule: rgba(255, 255, 255, 0.07); --rule-2: rgba(255, 255, 255, 0.14);
+    --sun: #f2c27a; --sun-ink: #1c1103;
+    --font: "Geist", "Segoe UI", system-ui, sans-serif;
+
+    --space: var(--bg); --space-2: #0a0c18; --panel: transparent; --panel-2: transparent;
+    --edge: var(--rule); --edge-hot: rgba(242, 194, 122, 0.5);
+    --text: var(--ink); --muted: var(--ink-2); --dim: var(--ink-3);
+    --corona: var(--sun); --flare: var(--sun); --ember: #ff8a6b; --dawn: #e9c38c; --eclipse: #2a2e40;
+    --orbit: rgba(190, 200, 255, 0.14); --chip: transparent; --shadow: none;
+    color-scheme: dark;
+  }
+  html, body { background: var(--bg); }
+  body { font: 15px/1.55 var(--font); color: var(--ink); font-feature-settings: "ss01", "tnum"; }
+  body::before, body::after { display: none !important; }
+  button, input, textarea, select, .tabs button, .filter, .actions a, .actions button, .nudge, .btn-sun, .label,
+  .field > label, .name, .tier-name, .clock, .clock b, .gauge .k, .gauge .v, .dur, .sheet-head h2, h1, h2, pre { font-family: var(--font) !important; }
+  .wrap { max-width: 1120px; padding-left: max(24px, env(safe-area-inset-left, 0px)); padding-right: max(24px, env(safe-area-inset-right, 0px)); }
+
+  /* ---------- top bar ---------- */
+  .topbar { position: sticky; top: 0; z-index: 40; background: rgba(4, 5, 11, 0.78); backdrop-filter: blur(14px) saturate(1.2);
+            border-bottom: 1px solid var(--rule); }
+  .topbar-in { max-width: 1120px; margin: 0 auto; height: 60px; display: flex; align-items: center; gap: 28px;
+               padding-left: max(24px, env(safe-area-inset-left, 0px)); padding-right: max(24px, env(safe-area-inset-right, 0px)); }
+  .logo { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; font-weight: 600; font-size: 16px; letter-spacing: -0.01em; }
+  .logo-mark { width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle at 40% 40%, #fff4dc, var(--sun) 60%, #c98234);
+               box-shadow: 0 0 12px rgba(242, 194, 122, 0.7); }
+  .tabs { position: static; display: flex; gap: 4px; padding: 0; margin: 0; background: none; flex: 1; overflow-x: auto; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs button { border: 0; border-radius: 0; background: none; color: var(--ink-2); padding: 19px 10px; font-size: 14px; font-weight: 500;
+                 box-shadow: none; white-space: nowrap; backdrop-filter: none; }
+  .tabs button:hover { color: var(--ink); border: 0; }
+  .tabs button.on { color: var(--ink); background: none; box-shadow: inset 0 -2px 0 var(--sun); }
+  .clock { margin-left: auto; text-align: right; font-size: 13px; color: var(--ink-3); white-space: nowrap; }
+  .clock b { font-size: 13px; font-weight: 500; color: var(--ink-2); }
+
+  /* ---------- sky hero ---------- */
+  .system { position: relative; height: clamp(340px, 44vw, 520px); margin: 0; border: 0; border-radius: 0; overflow: hidden; background: #010208; isolation: isolate; }
+  .system::after { content: ""; position: absolute; inset: auto 0 0 0; height: 140px; z-index: 25; pointer-events: none;
+                   background: linear-gradient(180deg, transparent, var(--bg)); }
+  #sky, #meteors { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #meteors { z-index: 5; pointer-events: none; }
+  #planets { position: absolute; inset: 0; z-index: 10; }
+  .hero-copy { position: absolute; z-index: 30; bottom: 34px; left: 0; right: 0; max-width: 1120px; margin: 0 auto; pointer-events: none;
+               padding-left: max(24px, env(safe-area-inset-left, 0px)); padding-right: max(24px, env(safe-area-inset-right, 0px)); }
+  .hero-copy h1 { font-size: clamp(28px, 3.6vw, 40px); font-weight: 600; letter-spacing: -0.025em; line-height: 1.1; margin: 0; color: var(--ink);
+                  background: none; -webkit-background-clip: border-box; background-clip: border-box; text-wrap: balance; }
+  .hero-copy p { margin: 10px 0 0; color: var(--ink-2); font-size: 16px; max-width: 52ch; }
+  .world { position: absolute; left: 0; top: 0; will-change: transform; }
+  .world .planet-body { position: relative; display: block; border: 0; padding: 0; border-radius: 50%; cursor: pointer;
+                        box-shadow: none; animation: none; background-size: cover !important; background-color: transparent; transition: filter .2s; }
+  .world .ring { position: absolute; left: 50%; top: 50%; width: 240%; height: 58%; border-radius: 50%; pointer-events: none;
+                 transform: translate(-50%, -50%) rotate(-14deg); }
+  .world .ring.front { clip-path: inset(50% 0 0 0); z-index: 2; }
+  .world .ring.back { clip-path: inset(0 0 50% 0); z-index: -1; }
+  .world .planet-label { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); white-space: nowrap; }
+  .world .moons { position: absolute; z-index: 3; }
+  .world .planet-body:hover, .world .planet-body:focus-visible { filter: brightness(1.15); outline: 1px solid rgba(255, 255, 255, 0.6); outline-offset: 5px; scale: 1; }
+  .world .planet-body.on { outline: 1px solid var(--sun); outline-offset: 6px; }
+  .world .ring { background: radial-gradient(closest-side, transparent 60%, rgba(214, 196, 158, 0.38) 63%, rgba(160, 140, 108, 0.16) 69%,
+                 rgba(226, 210, 176, 0.32) 74%, rgba(150, 132, 100, 0.10) 79%, transparent 82%); }
+  .world .planet-label { background: none; border: 0; backdrop-filter: none; padding: 0; margin-top: 10px; font-size: 12px; font-weight: 500;
+                         color: rgba(230, 233, 242, 0.82); text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9); }
+  .world .moons { background: none; color: var(--sun); box-shadow: none; font-size: 11px; font-weight: 600; top: -14px; right: -12px; }
+  .no-planets { position: absolute; left: 50%; right: auto; top: 46%; bottom: auto; transform: translate(-50%, -50%); text-align: center; color: var(--ink-3); max-width: 40ch; }
+
+  /* ---------- stats row ---------- */
+  .instruments { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin: 0 0 8px; border-bottom: 1px solid var(--rule); }
+  .gauge { background: none; border: 0; border-radius: 0; padding: 22px 24px 24px; backdrop-filter: none; box-shadow: none; border-left: 1px solid var(--rule); }
+  .gauge:first-child { border-left: 0; padding-left: 0; }
+  .gauge .k { font-size: 13px; font-weight: 400; color: var(--ink-3); text-transform: none; letter-spacing: 0; }
+  .gauge .v { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; margin-top: 4px; }
+  .gauge .sub { color: var(--ink-3); font-size: 12.5px; }
+  .fuel { height: 3px; background: var(--rule); margin-top: 10px; }
+  .fuel > i { background: var(--sun); }
+  .filterbar { margin: 16px 0 0; }
+  .filter { border: 1px solid var(--rule-2); background: none; color: var(--ink-2); border-radius: 6px; font-size: 13px; padding: 5px 10px; }
+
+  /* ---------- lists: plain rows, no boxes ---------- */
+  .card, .clip-card { background: none; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; box-shadow: none; backdrop-filter: none;
+                      padding: 26px 0; margin: 0; animation: none; grid-template-columns: 84px 1fr; gap: 20px; }
+  .card:hover, .clip-card:hover { transform: none; background: none; border-color: var(--rule); box-shadow: none; }
+  .card.flare { border-color: var(--rule); }
+  .card.flare::after { display: none; }
+  .clip-card { grid-template-columns: 170px 1fr; }
+  .clip-card video, .clip-card .ph { width: 170px; border-radius: 8px; border: 1px solid var(--rule); }
+  .score-sun, .tier-flare, .tier-rising, .tier-eclipse { width: auto; height: auto; margin: 0; background: none !important; box-shadow: none !important;
+        display: block; text-align: left; font-size: 30px; font-weight: 600; letter-spacing: -0.03em; line-height: 1; }
+  .score-sun::before { display: none; }
+  .tier-flare { color: var(--sun); }
+  .tier-rising { color: var(--ink); }
+  .tier-eclipse { color: var(--ink-3); }
+  .tier-name { text-align: left; margin-top: 8px; font-size: 12.5px; color: var(--ink-3); }
+  .by { text-align: left; color: var(--ink-3); font-size: 11.5px; }
+  .top { align-items: baseline; }
+  .name { font-size: 15px; font-weight: 600; color: var(--ink); }
+  .when { color: var(--ink-3); font-size: 13px; }
+  .title { font-size: 17px; font-weight: 500; letter-spacing: -0.01em; margin: 4px 0 10px; color: var(--ink); }
+  .chip { background: none; border: 0; border-radius: 0; padding: 0; margin: 0 18px 4px 0; color: var(--ink-3); font-size: 13px; }
+  .chip.badge-draft { background: none; color: var(--sun); font-weight: 500; }
+  .why { color: var(--ink-2); max-width: 75ch; margin-top: 10px; }
+  .rays { gap: 4px; margin-top: 14px; }
+  .rays li { background: none; border-left: 1px solid var(--rule-2); border-radius: 0; padding: 3px 0 3px 14px; color: var(--ink); font-weight: 400; }
+  .rays li::before { display: none; }
+  .note { color: var(--dawn); font-size: 13.5px; margin-top: 10px; }
+  .note.eclipse, .fc-hint, .meta { color: var(--ink-3); }
+  details { margin-top: 12px; }
+  summary { color: var(--ink-3); }
+  pre { background: rgba(255, 255, 255, 0.025); border: 1px solid var(--rule); border-radius: 8px; color: var(--ink-2); }
+
+  /* ---------- buttons ---------- */
+  .actions { gap: 8px; margin-top: 16px; }
+  .actions a, .actions button { border: 1px solid var(--rule-2); background: none; color: var(--ink); border-radius: 7px; padding: 7px 12px;
+                                font-size: 13px; font-weight: 500; }
+  .actions a:hover, .actions button:hover:not([disabled]) { background: rgba(255, 255, 255, 0.05); border-color: rgba(255, 255, 255, 0.24); }
+  .actions .primary, .btn-sun { background: var(--sun); color: var(--sun-ink); border-color: var(--sun); box-shadow: none; }
+  .actions .primary:hover { background: #f6cf92; }
+  .actions .primary-soft { background: none; border-color: rgba(242, 194, 122, 0.5); color: var(--sun); }
+  .btn-sun { border-radius: 8px; padding: 11px 18px; font-size: 14px; font-weight: 600; }
+  :focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
+
+  /* ---------- dialogs & forms ---------- */
+  .modal { background: rgba(2, 3, 8, 0.8); backdrop-filter: blur(4px); }
+  .sheet { background: #080a14; border: 1px solid var(--rule-2); border-radius: 14px; box-shadow: 0 40px 120px rgba(0, 0, 0, 0.7); animation: none; padding: 24px; }
+  .sheet-head h2 { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; }
+  .field > label, .label { text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 500; color: var(--ink-2); }
+  input[type=text], textarea, select { background: #0c0f1c; border: 1px solid var(--rule-2); border-radius: 8px; color: var(--ink); font-size: 14px; }
+  select option { background: #0c0f1c; }
+  .hooks-pick label, .plat { background: none; border: 1px solid var(--rule-2); border-radius: 8px; }
+  .hooks-pick label:has(input:checked), .plat:has(input:checked) { border-color: var(--sun); background: rgba(242, 194, 122, 0.06); }
+  .nudge { border: 1px solid var(--rule-2); border-radius: 7px; }
+  .dur { color: var(--sun); font-weight: 500; }
+  .player, .fc-wrap, .result video { border-radius: 10px; border-color: var(--rule); }
+  .msg.good { color: var(--dawn); }
+  .empty { color: var(--ink-3); padding: 72px 0; }
+  .empty .horizon { display: none; }
+  footer { color: var(--ink-3); font-size: 12.5px; padding: 28px 0 40px; text-align: left; }
+
+  .world .planet-label { color: rgba(230, 233, 242, 0.6); }
+  .world .moons[hidden] { display: none; }
+  .hero-copy::before { content: ""; position: absolute; z-index: -1; left: -10%; right: 35%; top: -60px; bottom: -40px; pointer-events: none;
+                       background: radial-gradient(60% 70% at 25% 60%, rgba(1, 2, 8, 0.82), rgba(1, 2, 8, 0.45) 55%, transparent 80%); }
+  .world .planet-label.watched { color: var(--ink); font-weight: 600; }
+  .dbar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 22px 0 10px; }
+  .dbar input { flex: 1 1 280px; }
+  .dbar select { flex: 0 0 170px; width: auto; }
+  .dcount { color: var(--ink-3); font-size: 13px; }
+  .drow { grid-template-columns: 110px 1fr; }
+  .dview { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .dview span { display: block; font-size: 12px; font-weight: 400; color: var(--ink-3); letter-spacing: 0; margin-top: 4px; }
+  .camp-line { font-size: 14px; color: var(--ink-2); margin: 2px 0 8px; }
+  .camp-line b { color: var(--sun); font-weight: 600; }
+  .camp-line.muted { color: var(--ink-3); }
+
+  /* clips: campaign / no-campaign views and one folder per campaign */
+  .clip-views { display: flex; gap: 22px; border-bottom: 1px solid var(--rule); margin: 6px 0 8px; }
+  .clip-views button { background: none; border: 0; border-radius: 0; padding: 12px 0; color: var(--ink-2); font: 500 15px var(--font); cursor: pointer; }
+  .clip-views button:hover { color: var(--ink); }
+  .clip-views button.on { color: var(--ink); box-shadow: inset 0 -2px 0 var(--sun); }
+  .clip-views .n { color: var(--ink-3); font-variant-numeric: tabular-nums; margin-left: 4px; }
+  .clip-views button.on .n { color: var(--sun); }
+  .camp-folder { border-bottom: 1px solid var(--rule); }
+  .camp-folder > summary { list-style: none; cursor: pointer; padding: 18px 0 16px 26px; position: relative; display: grid; gap: 3px; }
+  .camp-folder > summary::-webkit-details-marker { display: none; }
+  .camp-folder > summary::before { content: ""; position: absolute; left: 4px; top: 25px; width: 7px; height: 7px;
+    border-right: 1.5px solid var(--ink-2); border-bottom: 1.5px solid var(--ink-2); transform: rotate(-45deg); transition: transform .15s; }
+  .camp-folder[open] > summary::before { transform: rotate(45deg); top: 22px; }
+  .camp-folder > summary:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
+  .fold-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+  .fold-name { font-size: 18px; font-weight: 600; letter-spacing: -0.01em; color: var(--sun); }
+  .fold-count { color: var(--ink-2); font-size: 13px; font-variant-numeric: tabular-nums; }
+  .fold-meta { color: var(--ink-3); font-size: 13px; }
+  .fold-meta b { color: var(--ink); font-weight: 500; }
+  .fold-meta a, .linkish { color: var(--ink-2); margin-left: 10px; background: none; border: 0; padding: 0; font: inherit; cursor: pointer;
+    text-decoration: underline; text-decoration-color: var(--rule-2); text-underline-offset: 3px; }
+  .fold-meta a:hover, .linkish:hover { color: var(--sun); }
+  .folder-edit { margin: 0 0 14px 26px; display: grid; gap: 10px; max-width: 520px; font-size: 14px; color: var(--ink-2); }
+  .folder-edit label { display: grid; gap: 6px; }
+  .folder-edit .fe-msg { color: var(--ember); font-size: 13px; align-self: center; }
+  .folder-clips { padding-left: 26px; }
+  .folder-clips:empty { display: none; }
+  #clips-root > .folder-clips { padding-left: 0; }
+  .focus-head { padding: 16px 0 4px; }
+  .focus-head h3, .all-head { margin: 14px 0 2px; }
+  .all-head { margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--rule); }
+  #clips-root #next-clips, #clips-root #focus-clips { padding-left: 0; }
+  .pace { font-size: 14px; color: var(--ink-2); padding: 10px 14px; border-left: 2px solid var(--rule-2); }
+  .pace.warn { color: var(--ink); border-left-color: var(--sun); background: rgba(242, 194, 122, .07); }
+  .studio .pace { margin-bottom: 12px; }
+  @media (max-width: 640px) { .folder-clips, .folder-edit { padding-left: 0; margin-left: 0; } .camp-folder > summary { padding-left: 22px; } }
+  .camp-submit { margin-left: 10px; font-size: 13px; font-weight: 600; color: var(--sun); text-decoration: none;
+                 border: 1px solid rgba(242, 194, 122, 0.5); border-radius: 6px; padding: 2px 9px; }
+  .camp-submit:hover { background: rgba(242, 194, 122, 0.1); }
+  .plat-tag { font-size: 12px; font-weight: 500; color: var(--ink-3); margin-left: 6px; }
+  @media (max-width: 760px) {
+    .drow { grid-template-columns: 1fr; }
+    .system { transform: none; margin: 0; height: 360px; }
+    .hero-copy { bottom: 26px; }
+    .topbar-in { flex-wrap: wrap; height: auto; gap: 0 16px; padding-top: 10px; }
+    .tabs { order: 3; flex-basis: 100%; }
+    .tabs button { padding: 12px 10px; }
+    .instruments { grid-template-columns: 1fr; }
+    .gauge { border-left: 0; padding: 16px 0; border-top: 1px solid var(--rule); }
+    .gauge:first-child { border-top: 0; }
+    .card, .clip-card { grid-template-columns: 1fr; gap: 10px; }
+    .clip-card video, .clip-card .ph { width: 100%; max-width: 260px; }
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-in">
+    <a class="logo" href="/"><span class="logo-mark" aria-hidden="true"></span>ClipBot</a>
+    <nav class="tabs" id="tabs" aria-label="Sections">
+      <button data-show="active" class="on">Moments</button>
+      <button data-show="discover">Discover</button>
+      <button data-show="scored">Scored</button>
+      <button data-show="starred">Starred</button>
+      <button data-show="dismissed">Dismissed</button>
+      <button data-show="clips">Clips</button>
+      <button data-show="posts">Posts</button>
+      <button data-show="accounts">Accounts</button>
+    </nav>
+    <div class="clock" id="clock"></div>
+  </div>
+</header>
+
+<section class="system" id="system" aria-label="Live streamers shown as planets orbiting the sun">
+  <canvas id="sky" aria-hidden="true"></canvas>
+  <canvas id="meteors" aria-hidden="true"></canvas>
+  <div id="planets"></div>
+  <div class="hero-copy"><h1>Live now</h1><p id="hero-sub">Loading who is live…</p></div>
+</section>
+
+<div class="wrap">
+  <div class="instruments">
+    <div class="gauge"><div class="k">Streamers you watch, live now</div><div class="v" id="g-live">–</div><div class="sub" id="g-live-sub"></div></div>
+    <div class="gauge"><div class="k">Moments scored 80 or higher</div><div class="v" id="g-flares">–</div></div>
+    <div class="gauge"><div class="k">Claude credit used</div><div class="v" id="g-fuel">–</div><div class="fuel"><i id="g-fuel-bar" style="width:0"></i></div><div class="sub" id="g-fuel-today"></div></div>
+  </div>
+  <div class="filterbar"><span class="filter" id="filter"></span></div>
+
+  <main id="list"></main>
+  <footer>ClipBot runs on this PC. The page refreshes every minute; <span id="updated"></span>.</footer>
+</div>
+
+<div class="modal" id="studio" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="st-title">
+    <div class="sheet-head"><h2 id="st-title">Clip studio</h2><button class="x" onclick="closeStudio()" aria-label="Close">✕</button></div>
+    <div id="st-body"></div>
+  </div>
+</div>
+
+<div class="modal" id="postm" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pm-title-h">
+    <div class="sheet-head"><h2 id="pm-title-h">Approve &amp; Post</h2><button class="x" onclick="closePost()" aria-label="Close">✕</button></div>
+    <div class="fc-hint" style="margin:-4px 0 12px">Nothing is posted until you click Approve &amp; Post. Check the caption, hashtags and platforms first.</div>
+    <div id="pm-body"></div>
+  </div>
+</div>
+
+<script>
+let show = "active", planetFilter = null, lastRows = [];
+const PLANET_SKINS = [
+  "radial-gradient(circle at 35% 30%, #ffe2b0, #e0913a 60%, #8a4a12)",   // desert
+  "radial-gradient(circle at 35% 30%, #c8f0ff, #3a8fd8 55%, #1b3f7a)",   // ocean
+  "radial-gradient(circle at 35% 30%, #ffc7b0, #d8553a 55%, #6e1f10)",   // mars
+  "radial-gradient(circle at 35% 30%, #f6ecd2, #c9a46a 50%, #7c5a2a)",   // gas giant
+  "radial-gradient(circle at 35% 30%, #e7d8ff, #8b6ad8 55%, #3d2a7a)",   // nebula
+  "radial-gradient(circle at 35% 30%, #d6ffe6, #3fbf86 55%, #145a3a)",   // emerald
+];
+const STATUS = {
+  new: "Waiting for the VOD", analyzed: "Transcribed", scored: "Scored by Claude",
+  blocked: "Blocked: no campaign", no_vod: "No VOD available", failed: "Failed", dismissed: "Dismissed", expired: "Expired",
+};
+const tier = (s, m) => m && m.status === "blocked" ? ["tier-eclipse", "Signals only"] : s >= 80 ? ["tier-flare", "Strong"] : s >= 50 ? ["tier-rising", "Promising"] : ["tier-eclipse", "Weak"];
+// dollars; tiny amounts get a third decimal so a few Claude calls don't show as $0.00
+const dollars = usd => "$" + (usd > 0 && usd < 0.01 ? usd.toFixed(3) : usd.toFixed(2));
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const when = t => t ? new Date(t).toLocaleString([], {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"}) : "";
+
+function tickClock() {
+  const d = new Date(), h = d.getHours();
+  document.getElementById("clock").innerHTML = `<b>${d.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"})}</b>`;
+}
+
+// ================================================================ the night sky
+// Canvas 1 (#sky): stars, Milky Way, the sun past the right edge, tilted orbits.  Drawn once per resize.
+// Canvas 2 (#meteors): an occasional shooting star.
+// Planets: each live streamer is a button whose surface is a generated texture, lit from the sun.
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const SCENE = { worlds: new Map(), orbits: [], w: 0, h: 0, cx: 0, cy: 0, tilt: -0.11, last: 0, meteor: null, nextMeteor: 4 };
+function seeded(seed) { let s = seed % 2147483647 || 1; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+function hash(str) { let h = 2166136261; for (const c of str) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return Math.abs(h); }
+
+// smooth value noise
+function noise2(seed) {
+  const r = seeded(seed), g = new Float32Array(64 * 64).map(() => r());
+  const at = (x, y) => g[((y & 63) << 6) | (x & 63)];
+  return (x, y) => {
+    const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+    const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+    const a = at(xi, yi), b = at(xi + 1, yi), c = at(xi, yi + 1), d = at(xi + 1, yi + 1);
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  };
+}
+function fbm(n, x, y, oct = 4) { let s = 0, a = 0.5, f = 1; for (let i = 0; i < oct; i++) { s += a * n(x * f, y * f); a *= 0.5; f *= 2; } return s; }
+const mix = (a, b, t) => a + (b - a) * t;
+const mixc = (c1, c2, t) => [mix(c1[0], c2[0], t), mix(c1[1], c2[1], t), mix(c1[2], c2[2], t)];
+
+const KINDS = {
+  giant:  { pal: [[214, 184, 140], [168, 122, 82], [236, 214, 178], [150, 104, 70], [200, 160, 116]], bands: true, turb: 0.35, atm: [255, 214, 160] },
+  ringed: { pal: [[226, 206, 160], [196, 168, 116], [240, 226, 192], [208, 184, 136]], bands: true, turb: 0.2, ring: true, atm: [255, 226, 180] },
+  rust:   { pal: [[176, 82, 44], [128, 50, 26], [204, 120, 74], [150, 64, 34]], rocky: true, atm: [255, 170, 120] },
+  ocean:  { ocean: true, atm: [140, 190, 255] },
+  ice:    { pal: [[176, 214, 228], [146, 190, 210], [206, 232, 240], [160, 200, 218]], bands: true, turb: 0.15, atm: [170, 220, 255] },
+  moon:   { pal: [[160, 158, 162], [120, 118, 124], [184, 182, 186]], rocky: true, craters: true, atm: null },
+};
+const ORDER = ["giant", "ringed", "rust", "ocean", "ice", "moon"];
+
+function planetTexture(kind, seed, px) {
+  const K = KINDS[kind], S = px * 2, cv = document.createElement("canvas");
+  cv.width = cv.height = S;
+  const g = cv.getContext("2d"), img = g.createImageData(S, S), d = img.data;
+  const n = noise2(seed), n2 = noise2(seed + 99), R = S / 2;
+  // sun direction: from the upper right, slightly toward the viewer
+  const L = [0.62, -0.42, 0.66], len = Math.hypot(...L); L[0] /= len; L[1] /= len; L[2] /= len;
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const nx = (x - R) / R, ny = (y - R) / R, r2 = nx * nx + ny * ny, i = (y * S + x) * 4;
+    if (r2 > 1) { d[i + 3] = 0; continue; }
+    const nz = Math.sqrt(1 - r2);
+    const u = Math.atan2(nx, nz) / Math.PI, v = ny;                        // sphere-ish mapping
+    let col;
+    if (K.bands) {
+      const w = v * 7 + fbm(n, u * 3 + 10, v * 6, 4) * K.turb * 6;
+      const t = (Math.sin(w * 2.2) * 0.5 + 0.5) * (K.pal.length - 1);
+      const k = Math.floor(t);
+      col = mixc(K.pal[k], K.pal[Math.min(k + 1, K.pal.length - 1)], t - k);
+      const spot = fbm(n2, u * 8, v * 8, 3);
+      col = mixc(col, K.pal[0], (spot - 0.5) * 0.4);
+    } else if (K.ocean) {
+      const land = fbm(n, u * 2.6 + 3, v * 2.6 + 3, 5), cloud = fbm(n2, u * 4 + 1, v * 7, 4);
+      col = land > 0.55 ? mixc([62, 112, 66], [140, 128, 90], (land - 0.55) * 4) : mixc([18, 52, 108], [34, 88, 150], land);
+      if (Math.abs(v) > 0.82) col = mixc(col, [236, 242, 250], (Math.abs(v) - 0.82) * 6);           // polar caps
+      if (cloud > 0.56) col = mixc(col, [240, 244, 250], Math.min(1, (cloud - 0.56) * 4));
+    } else {
+      const t = fbm(n, u * 3 + 5, v * 3 + 5, 5);
+      const k = Math.min(K.pal.length - 2, Math.floor(t * (K.pal.length - 1)));
+      col = mixc(K.pal[k], K.pal[k + 1], (t * (K.pal.length - 1)) % 1);
+      if (K.craters) { const c = fbm(n2, u * 9, v * 9, 3); if (c > 0.6) col = mixc(col, [92, 90, 96], (c - 0.6) * 3); }
+    }
+    // lighting: diffuse + soft terminator + slight limb darkening
+    const ndl = nx * L[0] + ny * L[1] + nz * L[2];
+    const lit = Math.max(0, ndl) ** 0.85, night = 0.035, limb = 0.72 + 0.28 * nz;
+    const k = (night + (1 - night) * lit) * limb;
+    d[i] = col[0] * k; d[i + 1] = col[1] * k; d[i + 2] = col[2] * k; d[i + 3] = 255;
+    if (K.atm && r2 > 0.86 && ndl > -0.15) {                              // thin atmosphere on the lit limb
+      const a = Math.min(1, (r2 - 0.86) / 0.14) * Math.max(0, ndl + 0.15) * 0.55;
+      d[i] = mix(d[i], K.atm[0], a); d[i + 1] = mix(d[i + 1], K.atm[1], a); d[i + 2] = mix(d[i + 2], K.atm[2], a);
+    }
+  }
+  g.putImageData(img, 0, 0);
+  return cv.toDataURL("image/png");
+}
+
+function layoutScene() {
+  const sys = document.getElementById("system"), cv = document.getElementById("sky"), mc = document.getElementById("meteors");
+  const w = sys.clientWidth, h = sys.clientHeight, dpr = Math.min(2, devicePixelRatio || 1);
+  Object.assign(SCENE, { w, h, cx: w * 1.0, cy: h * 0.46, dpr });
+  for (const c of [cv, mc]) { c.width = w * dpr; c.height = h * dpr; c.getContext("2d").setTransform(dpr, 0, 0, dpr, 0, 0); }
+  const g = cv.getContext("2d"), rnd = seeded(11);
+  g.fillStyle = "#010208"; g.fillRect(0, 0, w, h);
+
+  // Milky Way: haze band with dust lanes and dense faint stars
+  g.save(); g.translate(w * 0.38, h * 0.5); g.rotate(-0.34);
+  for (let i = 0; i < 60; i++) {                       // soft, uneven haze built from many faint blobs
+    const x = (rnd() - 0.5) * w * 2.2, y = (rnd() + rnd() - 1) * h * 0.16, rx = 80 + rnd() * 220, ry = 30 + rnd() * 70;
+    const hz = g.createRadialGradient(x, y, 0, x, y, rx);
+    hz.addColorStop(0, `rgba(${170 + rnd() * 40},${165 + rnd() * 30},${205 + rnd() * 30},${0.028 + rnd() * 0.03})`); hz.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = hz; g.save(); g.translate(x, y); g.scale(1, ry / rx); g.translate(-x, -y);
+    g.beginPath(); g.arc(x, y, rx, 0, 7); g.fill(); g.restore();
+  }
+  for (let i = 0; i < 2200; i++) {
+    const x = (rnd() - 0.5) * w * 2.2, y = (rnd() + rnd() + rnd() + rnd() - 2) * h * 0.13;
+    g.fillStyle = `rgba(222,228,255,${0.04 + rnd() * 0.24})`; g.fillRect(x, y, rnd() < 0.9 ? 0.7 : 1.2, 0.7);
+  }
+  g.restore();
+
+  // field stars: mostly tiny, a few bright ones with a soft halo, slight colour variety
+  for (let i = 0; i < Math.round(w * h / 2600); i++) {
+    const x = rnd() * w, y = rnd() * h, m = rnd();
+    const r = m > 0.985 ? 1.5 : m > 0.92 ? 0.95 : 0.55, a = m > 0.92 ? 0.85 : 0.25 + rnd() * 0.45;
+    const tint = rnd(); g.fillStyle = tint < 0.12 ? `rgba(255,222,190,${a})` : tint < 0.25 ? `rgba(200,214,255,${a})` : `rgba(240,242,255,${a})`;
+    g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+    if (r > 1.2) { const hl = g.createRadialGradient(x, y, 0, x, y, 7); hl.addColorStop(0, "rgba(230,236,255,.25)"); hl.addColorStop(1, "rgba(230,236,255,0)"); g.fillStyle = hl; g.fillRect(x - 7, y - 7, 14, 14); }
+  }
+
+  // orbits
+  const spread = w < 700 ? 1.5 : 1;                     // narrow screens: wider orbits so planets don't bunch up
+  SCENE.orbits = [0, 1, 2, 3, 4, 5].map(i => { const a = w * (0.30 + i * 0.125) * spread; return { a, b: Math.min(a * 0.22, h * 0.42) }; });
+  g.save(); g.translate(SCENE.cx, SCENE.cy); g.rotate(SCENE.tilt);
+  SCENE.orbits.forEach(({ a, b }, i) => {
+    const grad = g.createLinearGradient(-a, 0, 0, 0);
+    grad.addColorStop(0, "rgba(190,200,240,0.05)"); grad.addColorStop(1, `rgba(255,228,190,${0.22 - i * 0.025})`);
+    g.strokeStyle = grad; g.lineWidth = 0.8;
+    g.beginPath(); g.ellipse(0, 0, a, b, 0, 0, Math.PI * 2); g.stroke();
+  });
+  g.restore();
+
+  // the sun just past the right edge
+  const sx = SCENE.cx + 46, sy = SCENE.cy, R = Math.max(w * 0.5, 360);
+  const glow = g.createRadialGradient(sx, sy, 0, sx, sy, R);
+  glow.addColorStop(0, "rgba(255,252,242,1)"); glow.addColorStop(0.06, "rgba(255,240,205,.95)"); glow.addColorStop(0.16, "rgba(255,206,140,.32)");
+  glow.addColorStop(0.4, "rgba(255,170,90,.08)"); glow.addColorStop(1, "rgba(255,150,70,0)");
+  g.globalCompositeOperation = "lighter"; g.fillStyle = glow; g.fillRect(0, 0, w, h);
+  const streak = g.createLinearGradient(0, sy, sx, sy);
+  streak.addColorStop(0, "rgba(255,226,190,0)"); streak.addColorStop(0.75, "rgba(255,228,195,.06)"); streak.addColorStop(1, "rgba(255,242,222,.35)");
+  g.fillStyle = streak; g.fillRect(0, sy - 0.6, sx, 1.2);
+  g.globalCompositeOperation = "source-over";
+}
+
+function worldEl(l, kind, size) {
+  const el = document.createElement("div");
+  el.className = "world";
+  const ring = KINDS[kind].ring;
+  el.innerHTML = `${ring ? '<span class="ring back"></span>' : ""}
+    <button class="planet-body" data-login="${esc(l.login)}" data-name="${esc(l.name)}"
+      style="width:${size}px;height:${size}px;background-image:url(${planetTexture(kind, hash(l.login), size)})"></button>
+    ${ring ? '<span class="ring front"></span>' : ""}
+    <span class="moons" hidden></span><span class="planet-label"></span>`;
+  return el;
+}
+
+function drawSystem(live, counts) {
+  const layer = document.getElementById("planets"), sys = document.getElementById("system");
+  sys.querySelector(".no-planets")?.remove();
+  if (!SCENE.w) layoutScene();
+  const shown = live.slice(0, 12), keep = new Set(shown.map(l => l.login));
+  for (const [login, wd] of SCENE.worlds) if (!keep.has(login)) { wd.el.remove(); SCENE.worlds.delete(login); }
+  if (!shown.length) return;
+  const maxV = Math.max(...shown.map(l => l.viewers), 1);
+  shown.forEach((l, i) => {
+    let wd = SCENE.worlds.get(l.login);
+    if (!wd) {
+      const size = Math.round((30 + 40 * Math.sqrt(l.viewers / maxV)) * (SCENE.w < 700 ? 0.75 : 1));
+      const kind = ORDER[(hash(l.login) + i) % ORDER.length];
+      const slot = (i + 0.5) / Math.max(shown.length, 1), jitter = ((hash(l.login) % 100) / 100 - 0.5) * 0.08;
+      wd = { el: worldEl(l, kind, size), orbit: i % 6, phase: Math.min(0.92, Math.max(0.08, 0.1 + slot * 0.8 + jitter)), speed: 1 / (420 + i * 120) };
+      layer.appendChild(wd.el); SCENE.worlds.set(l.login, wd);
+    }
+    const n = counts[l.login] || 0, moons = wd.el.querySelector(".moons");
+    moons.hidden = !n; moons.textContent = n;
+    const lab = wd.el.querySelector(".planet-label");
+    lab.textContent = `${l.name}  ${(l.viewers / 1000).toFixed(1)}k`;
+    lab.classList.toggle("watched", !!l.watched);
+    const b = wd.el.querySelector(".planet-body");
+    b.classList.toggle("on", planetFilter === l.login);
+    b.title = `${l.name}: ${l.viewers.toLocaleString()} viewers. ${l.title}`;
+    b.setAttribute("aria-label", `${l.name}, ${l.viewers.toLocaleString()} viewers. Show their moments`);
+  });
+  placeWorlds(0);
+}
+
+function placeWorlds(dt) {
+  const ARC0 = Math.PI * 0.58, ARC1 = Math.PI * 1.42, cos = Math.cos(SCENE.tilt), sin = Math.sin(SCENE.tilt);
+  for (const wd of SCENE.worlds.values()) {
+    if (!reduceMotion) wd.phase = (wd.phase + dt * wd.speed) % 1;
+    const o = SCENE.orbits[wd.orbit] || SCENE.orbits[0], t = ARC0 + (ARC1 - ARC0) * wd.phase;
+    const lx = o.a * Math.cos(t), ly = o.b * Math.sin(t);
+    const x = SCENE.cx + lx * cos - ly * sin, y = SCENE.cy + lx * sin + ly * cos;
+    const near = (Math.sin(t) + 1) / 2, scale = 0.74 + 0.4 * near, fade = Math.min(1, wd.phase * 14, (1 - wd.phase) * 14);
+    wd.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%) scale(${scale.toFixed(3)})`;
+    wd.el.style.zIndex = String(10 + Math.round(near * 10));
+    wd.el.style.opacity = fade.toFixed(2);
+  }
+}
+
+// shooting stars: one every 6-16 s, a fast streak with a fading tail
+function meteors(dt) {
+  const mc = document.getElementById("meteors"), g = mc.getContext("2d");
+  g.clearRect(0, 0, SCENE.w, SCENE.h);
+  SCENE.nextMeteor -= dt;
+  if (!SCENE.meteor && SCENE.nextMeteor <= 0) {
+    const ang = Math.PI * (0.78 + Math.random() * 0.1);
+    SCENE.meteor = { x: SCENE.w * (0.25 + Math.random() * 0.6), y: SCENE.h * Math.random() * 0.35, ang, speed: 900 + Math.random() * 500, life: 0, dur: 0.55 + Math.random() * 0.4 };
+    SCENE.nextMeteor = 6 + Math.random() * 10;
+  }
+  const m = SCENE.meteor;
+  if (!m) return;
+  m.life += dt;
+  const p = m.life / m.dur;
+  if (p >= 1) { SCENE.meteor = null; return; }
+  const hx = m.x + Math.cos(m.ang) * m.speed * m.life, hy = m.y + Math.sin(m.ang) * m.speed * m.life;
+  const tail = 140 * Math.min(1, p * 3), tx = hx - Math.cos(m.ang) * tail, ty = hy - Math.sin(m.ang) * tail;
+  const a = Math.sin(Math.PI * p);
+  const grad = g.createLinearGradient(tx, ty, hx, hy);
+  grad.addColorStop(0, "rgba(255,255,255,0)"); grad.addColorStop(1, `rgba(255,250,240,${0.85 * a})`);
+  g.strokeStyle = grad; g.lineWidth = 1.4; g.lineCap = "round";
+  g.beginPath(); g.moveTo(tx, ty); g.lineTo(hx, hy); g.stroke();
+  g.fillStyle = `rgba(255,252,245,${a})`; g.beginPath(); g.arc(hx, hy, 1.3, 0, 7); g.fill();
+}
+
+function sceneLoop(ts) {
+  const dt = SCENE.last ? Math.min(0.1, (ts - SCENE.last) / 1000) : 0;
+  SCENE.last = ts;
+  placeWorlds(dt);
+  meteors(dt);
+  requestAnimationFrame(sceneLoop);
+}
+addEventListener("resize", () => { layoutScene(); placeWorlds(0); });
+layoutScene();
+if (!reduceMotion) requestAnimationFrame(sceneLoop);
+
+async function loadStatus() {
+  try {
+    const s = await (await fetch("/api/status")).json();
+    const counts = {};
+    lastRows.forEach(m => { counts[m.login] = (counts[m.login] || 0) + 1; });
+    drawSystem(s.live, counts);
+    document.getElementById("g-live").textContent = String(s.watched_live);
+    document.getElementById("g-live-sub").textContent = `${s.discovered_live.toLocaleString()} more live streams discovered. See Discover.`;
+    document.getElementById("hero-sub").textContent = s.live.length
+      ? `${s.watched_live} streamer${s.watched_live === 1 ? "" : "s"} you watch and ${s.discovered_live.toLocaleString()} more are live. ` +
+        "The planets show the biggest; brighter names are the ones you watch. Select a planet to see its moments."
+      : "Nobody is live right now. Streamers appear here as planets when they go live.";
+    const pct = s.claude_credit ? Math.min(100, 100 * s.claude_spent_total / s.claude_credit) : 0;
+    document.getElementById("g-fuel").textContent = `${dollars(s.claude_spent_total)} of ${dollars(s.claude_credit)}`;
+    document.getElementById("g-fuel").title = `$${s.claude_spent_total.toFixed(4)} used of your $${s.claude_credit.toFixed(2)} credit (${pct.toFixed(1)}%)`;
+    document.getElementById("g-fuel-bar").style.width = (s.claude_spent_total > 0 ? Math.max(pct, 1.5) : 0) + "%";
+    document.getElementById("g-fuel-today").textContent = `Today ${dollars(s.claude_spent_today)} · daily cap ${dollars(s.claude_daily_budget)}`;
+  } catch { document.getElementById("g-live").textContent = "offline"; }
+}
+
+function card(m, i) {
+  const [cls, name] = tier(m.score, m);
+  const flare = cls === "tier-flare" ? " flare" : "";
+  return `
+  <article class="card${flare}" style="animation-delay:${Math.min(i, 12) * 40}ms">
+    <div>
+      <div class="score-sun ${cls}" title="${name}: ${m.score}/100">${m.score}</div>
+      <div class="tier-name">${name}</div>
+      <div class="by">${m.scored_by && m.scored_by !== "signals" ? "Scored by " + esc(m.scored_by.replace("claude-", "").replace("-5-5", " 5.5")) : ""}</div>
+    </div>
+    <div>
+      <div class="top"><span class="name">${m.starred ? "" : ""}${esc(m.streamer)}${m.sports ? " " : ""}</span><span class="when">${when(m.when)}</span></div>
+      <div class="title">${esc(m.title)}</div>
+      <div>
+        <span class="chip">${esc(STATUS[m.status] || m.status)}</span>
+        ${m.signals ? `<span class="chip">${esc(m.signals.replace(/[\u{1F000}-\u{1FAFF}\u2600-\u27BF\uFE0F]\s?/gu, ""))}</span>` : ""}
+        ${m.category ? `<span class="chip">${esc(m.category)}</span>` : ""}
+        ${m.cut ? `<span class="chip">${Math.round(m.cut[1] - m.cut[0])}s cut</span>` : ""}
+      </div>
+      ${m.status === "blocked" ? `<div class="note eclipse">Blocked: ${esc(m.gate_reason)}. Nothing was downloaded. If their clipping policy allows it, add them to <code>compliance.allowed_streamers</code>.</div>` : ""}
+      ${m.error && m.status !== "blocked" ? `<div class="note">${esc(m.error)}</div>` : ""}
+      ${m.why ? `<div class="why">${esc(m.why)}</div>` : ""}
+      ${m.hooks.length ? `<ul class="rays">${m.hooks.map(h => `<li>${esc(h)}</li>`).join("")}</ul>` : ""}
+      ${m.transcript ? `<details><summary>Transcript</summary><pre>${esc(m.transcript)}</pre></details>` : ""}
+      <div class="actions">
+        ${m.vod_url ? `<a class="primary" href="${esc(m.vod_url)}" target="_blank" rel="noopener">Watch on VOD</a>` : ""}
+        ${m.clip_url ? `<a href="${esc(m.clip_url)}" target="_blank" rel="noopener">Twitch clip</a>` : ""}
+        <button onclick="act(${m.id},'star')">${m.starred ? "Unstar" : "Star"}</button>
+        ${m.status !== "dismissed" ? `<button onclick="act(${m.id},'dismiss')">Dismiss</button>` : ""}
+        ${m.can_clip ? `<button class="primary-soft" onclick="openStudio(${m.id})">Clip</button>`
+                     : `<button disabled title="${m.status === "blocked" ? "Eclipsed: no campaign or allowed policy" : "Needs a transcribed moment with a VOD"}">Clip</button>`}
+      </div>
+    </div>
+  </article>`;
+}
+
+async function load() {
+  const list = document.getElementById("list");
+  if (show === "discover") return loadDiscover();
+  if (show === "clips") return loadClips();
+  if (show === "posts") return loadPosts();
+  if (show === "accounts") return loadAccounts();
+  try { lastRows = await (await fetch("/api/moments?show=" + show)).json(); }
+  catch { list.innerHTML = '<div class="empty"><div class="horizon"></div>Lost contact with ClipBot. Is it running?</div>'; return; }
+  const rows = planetFilter ? lastRows.filter(m => m.login === planetFilter) : lastRows;
+  document.getElementById("g-flares").textContent = lastRows.filter(m => m.score >= 80 && m.status !== "blocked").length;
+  document.getElementById("updated").textContent = "last updated " + new Date().toLocaleTimeString([], {hour: "numeric", minute: "2-digit"});
+  list.innerHTML = rows.length ? rows.map(card).join("") :
+    '<div class="empty"><div class="horizon"></div>No moments here yet. They appear when a streamer you watch is live and chat spikes or a clip takes off.</div>';
+}
+
+// ---------------- time helpers ----------------
+const fmtT = s => { s = Math.max(0, s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = (s % 60).toFixed(1);
+  return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + x.padStart(4, "0"); };
+const parseT = v => { const p = String(v).trim().split(":").map(Number); if (!p.length || p.some(isNaN)) return NaN;
+  return p.reduce((a, b) => a * 60 + b, 0); };
+const twitchT = s => { s = Math.max(0, Math.floor(s)); return `${Math.floor(s / 3600)}h${Math.floor(s % 3600 / 60)}m${s % 60}s`; };
+
+// ---------------- clip studio ----------------
+let ST = null;      // studio state
+let pollTimer, capTimer;
+async function openStudio(id) {
+  const body = document.getElementById("st-body");
+  document.getElementById("studio").hidden = false;
+  body.innerHTML = '<div class="msg"><span class="spinner"></span> Opening the studio…</div>';
+  let e;
+  try { const r = await fetch(`/api/moments/${id}/editor`); e = await r.json(); if (!r.ok) throw new Error(e.detail); }
+  catch (err) { body.innerHTML = `<div class="msg bad">${esc(err.message || err)}</div>`; return; }
+  ST = { id, e, start: e.start, end: e.end, box: e.facecam, captionsDirty: false };
+  const m = e.moment;
+  const hooks = m.hooks.map((h, i) => `<label><input type="radio" name="hook" value="${esc(h)}" ${i === 0 ? "checked" : ""}> <span>${esc(h)}</span></label>`).join("");
+  body.innerHTML = `
+    <div class="meta" style="margin-bottom:12px">${esc(m.streamer)}${m.sports ? " " : ""} · ${esc(m.title)} · score ${m.score}</div>
+    ${e.allowed ? "" : `<div class="msg bad">${esc(e.gate_reason)}: clipping is blocked.</div>`}
+    <div class="studio">
+      <div>
+        <div class="player"><iframe id="st-player" allowfullscreen title="Twitch VOD preview"></iframe></div>
+        <div class="actions"><button onclick="previewAt(ST.start)">Preview from start</button><button onclick="previewAt(ST.end - 5)">Last 5 seconds</button></div>
+        <div class="field" style="margin-top:16px">
+          <span class="label">Facecam box · ${esc(m.streamer)}</span>
+          <div id="fc-status" class="fc-hint">${e.facecam ? (e.facecam.auto ? "Found automatically. Load a frame to check it, and redraw it if it's off." : "Saved. Load a frame to check or redraw it.") : "Not set yet. ClipBot will try to find it automatically, or load a frame and drag a box over the facecam."}</div>
+          <div class="actions"><button onclick="loadFrame()">Load frame</button><button id="fc-save" onclick="saveBox()" disabled>Save box</button></div>
+          <div class="fc-wrap" id="fc-wrap" hidden><img id="fc-img" alt="Stream frame"><div class="fc-box" id="fc-box" hidden></div></div>
+        </div>
+      </div>
+      <div>
+        <div class="field">
+          <label>Cut (time in the VOD)</label>
+          <div class="times">
+            <div class="time"><button class="nudge" onclick="nudge('start',-1)">−1s</button><input type="text" id="st-start" aria-label="Start time"><button class="nudge" onclick="nudge('start',1)">+1s</button></div>
+            <div class="time"><button class="nudge" onclick="nudge('end',-1)">−1s</button><input type="text" id="st-end" aria-label="End time"><button class="nudge" onclick="nudge('end',1)">+1s</button></div>
+          </div>
+          <div class="dur" id="st-dur"></div>
+        </div>
+        <div class="field">
+          <label for="st-layout">Layout</label>
+          <select id="st-layout">
+            <option value="centered" ${e.layout === "centered" ? "selected" : ""} ${e.centered_allowed ? "" : "disabled"}>Whole stream, centered (blurred background)${e.centered_allowed ? "" : " (not for sports reactions)"}</option>
+            <option value="facecam" ${e.layout === "facecam" ? "selected" : ""}>Facecam only (blurred background)</option>
+            <option value="stacked" ${e.layout === "stacked" ? "selected" : ""} ${e.stacked_allowed ? "" : "disabled"}>Facecam on top + gameplay below${e.stacked_allowed ? "" : " (games only)"}</option>
+          </select>
+          ${e.centered_allowed ? "" : '<div class="fc-hint">Sports reaction: only the face-only layout is allowed, so the TV broadcast never appears in your clip.</div>'}
+        </div>
+        <div class="field hooks-pick">
+          <span class="label">Hook (on screen for the first few seconds)</span>
+          ${hooks}
+          <label><input type="radio" name="hook" value="__custom" ${m.hooks.length ? "" : "checked"}> <input type="text" id="st-hook-custom" placeholder="Write your own hook…"></label>
+          <label><input type="radio" name="hook" value=""> <span>No hook</span></label>
+        </div>
+        <div class="field">
+          <label for="st-captions">Captions (fix any words the transcript got wrong)</label>
+          <textarea id="st-captions">${esc(e.captions)}</textarea>
+        </div>
+        <button class="btn-sun" id="st-render" onclick="renderClip()" ${e.allowed ? "" : "disabled"}>Render clip</button>
+        <div class="msg" id="st-msg"></div>
+        <div class="result" id="st-result"></div>
+      </div>
+    </div>`;
+  document.getElementById("st-captions").addEventListener("input", () => { ST.captionsDirty = true; });
+  document.getElementById("st-hook-custom").addEventListener("focus", () => { document.querySelector('input[name=hook][value="__custom"]').checked = true; });
+  for (const k of ["start", "end"]) document.getElementById("st-" + k).addEventListener("change", ev => {
+    const v = parseT(ev.target.value); if (!isNaN(v)) ST[k] = v; syncTimes(true); });
+  syncTimes(false);
+  previewAt(ST.start);
+  if (e.last_clip) showClipResult(e.last_clip);
+}
+function closeStudio() {
+  document.getElementById("studio").hidden = true; document.getElementById("st-body").innerHTML = "";
+  ST = null; clearTimeout(pollTimer); load();
+}
+document.getElementById("studio").addEventListener("click", ev => { if (ev.target.id === "studio") closeStudio(); });
+document.addEventListener("keydown", ev => { if (ev.key === "Escape" && ST) closeStudio(); });
+
+function previewAt(t) {
+  const f = document.getElementById("st-player");
+  if (f && ST.e.video_id) f.src = `https://player.twitch.tv/?video=v${ST.e.video_id}&parent=localhost&parent=127.0.0.1&time=${twitchT(t)}&autoplay=true`;
+}
+function nudge(k, d) { ST[k] += d; syncTimes(true); }
+function syncTimes(refetch) {
+  if (ST.end <= ST.start + 1) ST.end = ST.start + 1;
+  document.getElementById("st-start").value = fmtT(ST.start);
+  document.getElementById("st-end").value = fmtT(ST.end);
+  const d = ST.end - ST.start;
+  document.getElementById("st-dur").textContent = `${d.toFixed(1)}s clip` + (d > 60 ? " · over 60s (Shorts max)" : d < 10 ? " · very short" : "");
+  if (refetch && !ST.captionsDirty) {
+    clearTimeout(capTimer);
+    capTimer = setTimeout(async () => {
+      const r = await (await fetch(`/api/moments/${ST.id}/captions?start=${ST.start}&end=${ST.end}`)).json();
+      if (ST && !ST.captionsDirty) document.getElementById("st-captions").value = r.text;
+    }, 350);
+  }
+}
+
+// ---------------- facecam drawing ----------------
+function loadFrame() {
+  const wrap = document.getElementById("fc-wrap"), img = document.getElementById("fc-img");
+  document.getElementById("fc-status").innerHTML = '<span class="spinner"></span> Grabbing a frame from the VOD…';
+  img.onload = () => {
+    wrap.hidden = false; drawBox();
+    document.getElementById("fc-status").textContent = "Drag a box tightly around the facecam (just the camera, not overlays), then Save.";
+  };
+  img.onerror = async () => {
+    let t = "Couldn't grab a frame";
+    try { t = (await (await fetch(img.src)).json()).detail || t; } catch {}
+    document.getElementById("fc-status").textContent = "" + t;
+  };
+  img.src = `/api/moments/${ST.id}/frame?at=${Math.round(ST.start + 3)}`;
+  let drag = null;
+  const pt = (ev, r) => [Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height))];
+  wrap.onpointerdown = ev => { const [x, y] = pt(ev, wrap.getBoundingClientRect()); drag = { x0: x, y0: y }; wrap.setPointerCapture(ev.pointerId); };
+  wrap.onpointermove = ev => {
+    if (!drag) return;
+    const [x1, y1] = pt(ev, wrap.getBoundingClientRect());
+    ST.box = { x: Math.min(drag.x0, x1), y: Math.min(drag.y0, y1), w: Math.abs(x1 - drag.x0), h: Math.abs(y1 - drag.y0) };
+    drawBox();
+    document.getElementById("fc-save").disabled = ST.box.w < 0.03 || ST.box.h < 0.03;
+  };
+  wrap.onpointerup = () => { drag = null; };
+}
+function drawBox() {
+  const b = document.getElementById("fc-box");
+  if (!ST.box) { b.hidden = true; return; }
+  Object.assign(b.style, { left: ST.box.x * 100 + "%", top: ST.box.y * 100 + "%", width: ST.box.w * 100 + "%", height: ST.box.h * 100 + "%" });
+  b.hidden = false;
+}
+async function saveBox() {
+  const r = await fetch(`/api/facecam/${encodeURIComponent(ST.e.login)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(ST.box) });
+  const j = await r.json();
+  document.getElementById("fc-status").textContent = r.ok ? `Saved for ${ST.e.moment.streamer}. Used for every clip of them, including auto-drafts.` : "" + j.detail;
+  if (r.ok) { ST.e.facecam = j.box; document.getElementById("fc-save").disabled = true; }
+}
+
+// ---------------- render ----------------
+async function renderClip() {
+  const msg = document.getElementById("st-msg");
+  if (!ST.e.facecam && document.getElementById("st-layout").value !== "centered") { msg.className = "msg bad"; msg.textContent = "Draw and save the facecam box first (left side), or choose the centered layout."; return; }
+  const sel = document.querySelector("input[name=hook]:checked");
+  const hook = !sel ? "" : sel.value === "__custom" ? document.getElementById("st-hook-custom").value : sel.value;
+  const body = { moment_id: ST.id, start: ST.start, end: ST.end, layout: document.getElementById("st-layout").value, hook,
+                 captions: document.getElementById("st-captions").value };
+  const btn = document.getElementById("st-render"); btn.disabled = true;
+  const r = await fetch("/api/clips", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json(); btn.disabled = false;
+  if (!r.ok) { msg.className = "msg bad"; msg.textContent = "" + j.detail; return; }
+  document.getElementById("st-result").innerHTML = "";
+  msg.className = "msg"; msg.innerHTML = '<span class="spinner"></span> Queued. Rendering usually takes 15-60 seconds…';
+  pollClip(j.clip_id);
+}
+async function pollClip(cid) {
+  clearTimeout(pollTimer);
+  let c; try { c = (await (await fetch("/api/clips")).json()).find(x => x.id === cid); } catch {}
+  if (!ST) return;
+  if (c && (c.status === "done" || c.status === "failed")) return showClipResult(c);
+  if (c && c.status === "rendering") document.getElementById("st-msg").innerHTML = '<span class="spinner"></span> Rendering…';
+  pollTimer = setTimeout(() => pollClip(cid), 2500);
+}
+function showClipResult(c) {
+  const msg = document.getElementById("st-msg"), res = document.getElementById("st-result");
+  if (c.status === "done") {
+    msg.className = "msg good";
+    msg.textContent = `Clip ready (${c.length}s${c.render_seconds ? `, rendered in ${Math.round(c.render_seconds)}s` : ""}).`;
+    res.innerHTML = `<video src="${c.video_url}?t=${Date.now()}" controls playsinline></video>
+      <div class="actions"><button onclick="reveal(${c.id})">Show in folder</button></div>`;
+  } else if (c.status === "failed") {
+    msg.className = "msg bad"; msg.textContent = "Render failed: " + (c.error || "unknown error");
+  } else {
+    msg.className = "msg"; msg.innerHTML = '<span class="spinner"></span> A render for this moment is in progress…'; pollClip(c.id);
+  }
+}
+async function openReady() { await fetch("/api/report/open-folder", { method: "POST" }); }
+async function reportNow(btn) {
+  btn.disabled = true; btn.textContent = "Sending…";
+  try { const r = await (await fetch("/api/report/now", { method: "POST" })).json(); btn.textContent = `Sent: ${r.clips} clip${r.clips === 1 ? "" : "s"}`; }
+  catch { btn.textContent = "Couldn't send"; }
+  setTimeout(() => { btn.disabled = false; btn.textContent = "Send report now"; }, 4000);
+}
+async function reveal(id) { await fetch(`/api/clips/${id}/reveal`, { method: "POST" }); }
+async function retry(id) { await fetch(`/api/clips/${id}/retry`, { method: "POST" }); load(); }
+
+// ---------------- clips tab ----------------
+const CLIP_STATUS = { queued: "Queued", rendering: "Rendering", done: "Ready", failed: "Failed", skipped: "Skipped" };
+let CLIPS = [];
+async function copyClipCaption(id, btn) {
+  const c = CLIPS.find(x => x.id === id); if (!c) return;
+  await copyText(c.caption || c.hook || "");
+  const t = btn.textContent; btn.textContent = "Copied"; setTimeout(() => { btn.textContent = t; }, 1500);
+}
+async function clipSubmitted(id) { await fetch(`/api/clips/${id}/submitted`, { method: "POST" }); loadClips(); }
+async function loadClips() {
+  const list = document.getElementById("list");
+  let rows;
+  try { rows = await (await fetch("/api/clips")).json(); CLIPS = rows; }
+  catch { list.innerHTML = '<div class="empty"><div class="horizon"></div>Lost contact with ClipBot.</div>'; return; }
+  document.getElementById("updated").textContent = "last updated " + new Date().toLocaleTimeString([], {hour: "numeric", minute: "2-digit"});
+  const bar = `<div class="dbar"><span class="dcount">ClipBot clips strong moments automatically. A report with every new clip and its caption arrives every morning at 4:00 AM.</span>
+    <div class="actions" style="margin:0 0 0 auto"><button onclick="openReady()">Open today's Ready to post folder</button><button class="primary-soft" onclick="reportNow(this)">Send report now</button></div></div>`;
+  if (!rows.length) {
+    list.innerHTML = bar + '<div class="empty"><div class="horizon"></div>No clips yet. Hit Clip on a moment, or wait for an 80+ moment to auto-draft.</div>';
+    return;
+  }
+  // Your focus streamers' clips all sit in one place (what you'll post); the rest split by campaign / other
+  const focusRows = rows.filter(c => c.focus);
+  const withCamp = rows.filter(c => !c.focus && c.campaign), without = rows.filter(c => !c.focus && !c.campaign);
+  let root = document.getElementById("clips-root");
+  if (!root) {
+    list.innerHTML = bar + `<div class="clip-views" role="tablist" aria-label="Clip groups">
+        <button role="tab" data-view="focus" onclick="setClipView('focus')"><span id="cv-focus-name">Your streamers</span> <span class="n" id="cv-focus"></span></button>
+        <button role="tab" data-view="camp" onclick="setClipView('camp')">Campaign clips <span class="n" id="cv-camp"></span></button>
+        <button role="tab" data-view="none" onclick="setClipView('none')">Other <span class="n" id="cv-none"></span></button>
+      </div><div id="clips-root"></div>`;
+    root = document.getElementById("clips-root");
+  }
+  document.getElementById("cv-camp").textContent = withCamp.length;
+  document.getElementById("cv-none").textContent = without.length;
+  document.getElementById("cv-focus").textContent = focusRows.length;
+  const names = [...new Set(focusRows.map(c => c.streamer))];
+  document.getElementById("cv-focus-name").textContent = names.length && names.length <= 3 ? names.join(" & ") : "Your streamers";
+  document.querySelectorAll(".clip-views button").forEach(b => {
+    const on = b.dataset.view === CLIP_VIEW; b.classList.toggle("on", on); b.setAttribute("aria-selected", on);
+  });
+  if (root.dataset.view !== CLIP_VIEW) { root.innerHTML = ""; root.dataset.view = CLIP_VIEW; }
+
+  if (CLIP_VIEW === "focus") {
+    if (!root.querySelector(":scope > .focus-head")) {
+      root.innerHTML = `<div class="focus-head"><div class="pace" id="pace-line"></div>
+          <h3 class="fold-name">Post next</h3><p class="fold-meta">Today's best ready clips you haven't posted, highest score first.</p></div>
+        <div class="folder-clips" id="next-clips"></div>
+        <h3 class="fold-name all-head">All clips</h3><div class="folder-clips" id="focus-clips"></div>`;
+    }
+    const cutoff = Date.now() - 36 * 3600e3;
+    const next = focusRows.filter(c => c.status === "done" && !c.posted && new Date(c.created).getTime() >= cutoff)
+      .sort((a, b) => (b.score || 0) - (a.score || 0) || new Date(b.created) - new Date(a.created)).slice(0, 3);
+    const nextIds = new Set(next.map(c => c.id));
+    syncClipCards(document.getElementById("next-clips"), next);
+    syncClipCards(document.getElementById("focus-clips"), focusRows.filter(c => !nextIds.has(c.id)));
+    let nx = root.querySelector(":scope > .next-empty");
+    if (!next.length && !nx) document.getElementById("next-clips").insertAdjacentHTML("afterend",
+      '<p class="fold-meta next-empty">Nothing new to post yet. New clips land here as soon as they render.</p>');
+    if (next.length && nx) nx.remove();
+    postingPace().then(p => {
+      const el = document.getElementById("pace-line"); if (!el || !p) return;
+      el.className = "pace" + (p.wait_minutes > 0 ? " warn" : "");
+      el.textContent = p.minutes_since == null ? "No TikTok posts yet." : p.wait_minutes > 0
+        ? `Last TikTok post ${ago(p.minutes_since)} ago. Next post in about ${dur(p.wait_minutes)}.`
+        : `Last TikTok post ${ago(p.minutes_since)} ago. Good time to post. (${p.posts_last_24h} in the last 24 hours)`;
+    });
+  } else if (CLIP_VIEW === "none") {
+    let wrap = root.querySelector(":scope > .folder-clips");
+    if (!wrap) { root.innerHTML = '<div class="folder-clips"></div>'; wrap = root.firstChild; }
+    syncClipCards(wrap, without);
+    let empty = root.querySelector(":scope > .empty");
+    if (!without.length && !empty) root.insertAdjacentHTML("beforeend", '<div class="empty"><div class="horizon"></div>Every clip right now belongs to a campaign.</div>');
+    if (without.length && empty) empty.remove();
+  } else {
+    // one folder per campaign, newest activity first; a clip that fits several campaigns sits in its best-paying one
+    const groups = new Map();
+    for (const c of withCamp) {
+      const k = c.campaign.id;
+      if (!groups.has(k)) groups.set(k, { camp: c.campaign, clips: [] });
+      groups.get(k).clips.push(c);
+    }
+    const keepF = new Set(groups.keys());
+    for (const el of [...root.children]) if (!keepF.has(el.dataset.camp)) el.remove();
+    if (!groups.size) root.innerHTML = '<div class="empty"><div class="horizon"></div>No campaign clips yet. When ClipBot clips a stream a campaign pays for, it lands here in that campaign\'s folder.</div>';
+    [...groups.values()].forEach((g, i) => {
+      let f = root.querySelector(`:scope > details[data-camp="${CSS.escape(g.camp.id)}"]`);
+      if (!f) {
+        f = document.createElement("details");
+        f.className = "camp-folder"; f.dataset.camp = g.camp.id;
+        f.open = !closedFolders().has(g.camp.id);
+        f.innerHTML = '<summary></summary><div class="folder-edit" hidden></div><div class="folder-clips"></div>';
+        f.addEventListener("toggle", () => rememberFolder(g.camp.id, f.open));
+      }
+      const head = folderHead(g);
+      const s = f.querySelector(":scope > summary");
+      if (s.dataset.html !== head) { s.innerHTML = head; s.dataset.html = head; }
+      syncClipCards(f.querySelector(":scope > .folder-clips"), g.clips);
+      if (root.children[i] !== f) root.insertBefore(f, root.children[i] || null);
+    });
+  }
+  if (rows.some(c => c.status === "queued" || c.status === "rendering")) setTimeout(() => { if (show === "clips") loadClips(); }, 4000);
+}
+
+let CLIP_VIEW = (() => { try { return localStorage.getItem("cb-clip-view2") || "focus"; } catch { return "focus"; } })();
+async function postingPace() { try { return await (await fetch("/api/posting")).json(); } catch { return null; } }
+function dur(m) { m = Math.max(0, Math.round(m)); const h = Math.floor(m / 60); return h ? `${h}h${m % 60 ? " " + (m % 60) + "m" : ""}` : `${m} min`; }
+function ago(m) { return m >= 1440 ? `${Math.round(m / 1440)} day${m >= 2880 ? "s" : ""}` : dur(m); }
+function setClipView(v) { CLIP_VIEW = v; try { localStorage.setItem("cb-clip-view2", v); } catch {} loadClips(); }
+function closedFolders() { try { return new Set(JSON.parse(localStorage.getItem("cb-closed-folders") || "[]")); } catch { return new Set(); } }
+function rememberFolder(id, open) {
+  const s = closedFolders(); open ? s.delete(id) : s.add(id);
+  try { localStorage.setItem("cb-closed-folders", JSON.stringify([...s])); } catch {}
+}
+function folderHead(g) {
+  const k = g.camp, n = g.clips.length;
+  const ready = g.clips.filter(c => c.status === "done").length, sub = g.clips.filter(c => c.submitted).length;
+  const pay = k.type === "pool" ? "Prize pool" : `$${Number(k.rate || 0).toFixed(2)} per 1K views`;
+  const left = k.budget_left != null ? ` · $${Math.round(k.budget_left).toLocaleString()} left` : "";
+  return `<span class="fold-line"><span class="fold-name">${esc(k.name)}</span>
+      <span class="fold-count">${n} clip${n === 1 ? "" : "s"}${ready < n ? ` · ${ready} ready` : ""}${sub ? ` · ${sub} submitted` : ""}</span></span>
+    <span class="fold-meta">${pay}${left}${k.status === "low_budget" ? " · budget running low" : ""}</span>
+    <span class="fold-meta">Streams that count: <b>${esc(k.streams || "Any stream")}</b>${k.rule_source === "manual" ? " (set by you)" : ""}
+      <a href="${esc(k.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Open campaign</a>
+      <button class="linkish" onclick="event.preventDefault(); editStreams(this)">Change</button></span>`;
+}
+function editStreams(btn) {
+  const f = btn.closest("details"), box = f.querySelector(":scope > .folder-edit");
+  if (!box.hidden) { box.hidden = true; return; }
+  box.innerHTML = `<label>Which streams count for this campaign?
+      <select class="fe-mode">
+        <option value="auto">Let ClipBot read the brief again</option>
+        <option value="any">Any stream</option>
+        <option value="dates">Streams on certain days</option>
+        <option value="vods">Certain VODs only</option>
+      </select></label>
+    <input class="fe-values" placeholder="2026-12-25, 2026-12-26  or  twitch.tv/videos/…" hidden>
+    <div class="actions"><button class="primary-soft fe-save">Save</button><button class="fe-cancel">Cancel</button><span class="fe-msg"></span></div>`;
+  const mode = box.querySelector(".fe-mode"), vals = box.querySelector(".fe-values");
+  mode.onchange = () => { vals.hidden = !["dates", "vods"].includes(mode.value); vals.placeholder = mode.value === "dates" ? "2026-12-25, 2026-12-26" : "twitch.tv/videos/2961604334"; };
+  box.querySelector(".fe-cancel").onclick = () => { box.hidden = true; };
+  box.querySelector(".fe-save").onclick = async () => {
+    const r = await fetch(`/api/campaigns/${encodeURIComponent(f.dataset.camp)}/streams`, { method: "POST",
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: mode.value, values: vals.value }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { box.querySelector(".fe-msg").textContent = j.detail || "Couldn't save"; return; }
+    box.hidden = true; loadClips();
+  };
+  box.hidden = false;
+}
+
+// Update a list of clip cards in place: only cards that changed are touched, and a card's video player is never
+// rebuilt unless its video file changed, so a clip you're watching keeps playing while others render.
+function syncClipCards(wrap, rows) {
+  const keep = new Set(rows.map(c => String(c.id)));
+  for (const el of [...wrap.children]) if (!keep.has(el.dataset.id)) el.remove();
+  rows.forEach((c, i) => {
+    let card = wrap.querySelector(`:scope > article[data-id="${c.id}"]`);
+    const isNew = !card;
+    if (isNew) {
+      card = document.createElement("article");
+      card.className = "clip-card";
+      card.dataset.id = c.id;
+      card.style.animationDelay = `${Math.min(i, 12) * 40}ms`;
+      card.innerHTML = '<div class="media"></div><div class="info"></div>';
+    }
+    const media = card.querySelector(":scope > .media"), info = card.querySelector(":scope > .info");
+    const vkey = c.video_url || "status:" + c.status;
+    if (media.dataset.key !== vkey) {                 // the video itself changed (or just finished rendering)
+      media.dataset.key = vkey;
+      media.innerHTML = c.video_url
+        ? `<video data-src="${c.video_url}" controls preload="none" playsinline></video>`
+        : `<div class="ph">${esc(CLIP_STATUS[c.status] || c.status)}</div>`;
+      const v = media.querySelector("video");
+      if (v) clipVideoObserver.observe(v);
+    }
+    const html = clipInfoHtml(c);
+    if (info.dataset.html !== html) { info.innerHTML = html; info.dataset.html = html; }
+    const at = wrap.children[i];
+    if (at !== card) wrap.insertBefore(card, at || null);   // only move cards whose position changed
+  });
+}
+
+// Videos load only when you scroll near them (not 100+ at once), and then just their first frame.
+const clipVideoObserver = new IntersectionObserver(entries => {
+  for (const e of entries) {
+    if (!e.isIntersecting) continue;
+    const v = e.target;
+    if (v.dataset.src && !v.getAttribute("src")) { v.preload = "metadata"; v.src = v.dataset.src + "#t=0.5"; }
+    clipVideoObserver.unobserve(v);
+  }
+}, { rootMargin: "400px 0px" });
+
+function clipInfoHtml(c) {
+  return `
+      <div>
+        <div class="top"><span class="name">${esc(c.streamer)}</span><span class="when">${when(c.created)}</span></div>
+        <div class="title">${esc(c.title || "")}</div>
+        ${(c.campaigns || []).length ? (c.campaigns.map(k => `<div class="camp-line">Campaign: <b>${esc(k.name)}</b>${k.type === "pool" ? " (prize pool)" : ` · $${Number(k.rate || 0).toFixed(2)} per 1K views`}
+            <a class="camp-submit" href="${esc(k.url)}" target="_blank" rel="noopener" onclick="submitClick('clip', ${c.id})">Submit</a></div>`).join("")
+            + (c.campaigns.length > 1 ? `<div class="camp-line muted">Submit the same TikTok link to all ${c.campaigns.length}.</div>` : ""))
+          : '<div class="camp-line muted">No paid campaign for this clip (posted for followers)</div>'}
+        <div>
+          <span class="chip">${esc(CLIP_STATUS[c.status] || c.status)}</span>
+          ${c.submitted ? '<span class="chip badge-draft">Submitted to campaign</span>' : c.posted ? '<span class="chip">Posted, not submitted yet</span>' : ""}
+          ${c.auto ? '<span class="chip badge-draft">Auto-draft</span>' : ""}
+          <span class="chip">${c.length}s</span><span class="chip">${esc(c.layout)}</span>
+          ${c.score != null ? `<span class="chip">score ${Math.round(c.score)}</span>` : ""}
+        </div>
+        ${c.hook ? `<ul class="rays"><li>${esc(c.hook)}</li></ul>` : ""}
+        ${c.error ? `<div class="note">${esc(c.error)}</div>` : ""}
+        <div class="actions">
+          ${c.status === "done" ? `<button onclick="copyClipCaption(${c.id}, this)">Copy caption</button>` : ""}
+          ${(c.campaigns || []).length === 1 ? `<a class="primary" href="${esc(c.campaign.url)}" target="_blank" rel="noopener" onclick="submitClick('clip', ${c.id})">Submit to campaign</a>` : ""}
+          ${c.campaign && c.status === "done" ? `<button onclick="clipSubmitted(${c.id})">${c.submitted ? "Undo submitted" : "Mark submitted"}</button>` : ""}
+          ${c.posted_url ? `<a href="${esc(c.posted_url)}" target="_blank" rel="noopener">Open my TikTok post</a>` : ""}
+          ${c.status === "done" ? `<button onclick="reveal(${c.id})">Show in folder</button>` : ""}
+          ${c.status === "failed" ? `<button onclick="retry(${c.id})">Retry</button>` : ""}
+          <button onclick="openStudio(${c.moment_id})">Edit & re-render</button>
+          ${c.status === "done" ? `<button class="primary-soft" onclick="openPost(${c.id})">Approve &amp; Post</button>` : ""}
+        </div>
+      </div>`;
+}
+
+// ================================================================ Phase 4: posting
+const PLAT = { tiktok: "TikTok", youtube: "YouTube Shorts", instagram: "Instagram Reels" };
+let PM = null;   // post modal state
+
+async function openPost(clipId) {
+  const body = document.getElementById("pm-body");
+  document.getElementById("postm").hidden = false;
+  body.innerHTML = '<div class="msg"><span class="spinner"></span> Preparing the post…</div>';
+  let c;
+  try { const r = await fetch(`/api/clips/${clipId}/compose`); c = await r.json(); if (!r.ok) throw new Error(c.detail); }
+  catch (err) { body.innerHTML = `<div class="msg bad">${esc(err.message || err)}</div>`; return; }
+  PM = c;
+  const pace = await postingPace();
+  const paceNote = pace && pace.wait_minutes > 0
+    ? `<div class="pace warn">Your last TikTok post was ${ago(pace.minutes_since)} ago. Waiting about ${dur(pace.wait_minutes)} more gives this one its own test audience.</div>` : "";
+  const opts = ['<option value="">No campaign</option>'].concat(c.campaigns.map(x =>
+    `<option value="${esc(x.id)}" ${x.id === c.campaign_id ? "selected" : ""}>${esc(x.name)} · ${x.type === "pool" ? "pool" : "$" + (x.rate || 0).toFixed(2) + "/1K"}</option>`)).join("");
+  const plats = c.accounts.map(a => {
+    const live = c.posts.find(p => p.platform === a.platform && p.status === "posted");
+    const earlier = c.posts.find(p => p.platform === a.platform && p.status !== "posted");
+    const full = a.platform === "tiktok" && a.pending_drafts >= a.pending_limit;
+    const dis = !a.connected || live || full;
+    const why = live ? "already live" : !a.connected ? "not connected" : full ? `${a.pending_drafts}/${a.pending_limit} drafts waiting` :
+      earlier ? "replaces the earlier unposted upload" :
+      a.platform === "tiktok" ? `goes to your TikTok drafts (${a.pending_drafts}/${a.pending_limit} used)` : "posts publicly";
+    return `<label class="plat ${dis ? "off" : ""}"><input type="checkbox" name="plat" value="${a.platform}" ${dis ? "disabled" : a.connected ? "checked" : ""}>
+      <span><b>${PLAT[a.platform]}</b><br><small>${esc(why)}</small></span></label>`;
+  }).join("");
+  body.innerHTML = `
+    <div class="studio">
+      <div class="result"><video src="${c.video_url}" controls playsinline style="max-width:320px"></video></div>
+      <div>
+        ${paceNote}
+        <div class="field"><label for="pm-camp">Campaign</label><select id="pm-camp">${opts}</select>
+          <div class="fc-hint" id="pm-camp-hint"></div></div>
+        <div class="field"><label for="pm-req">Hashtags this campaign requires</label>
+          <input type="text" id="pm-req" style="width:100%" placeholder="#tag #tag (check the campaign page)">
+          <div class="actions"><button onclick="saveReq()">Save for this campaign</button><a id="pm-camp-link" target="_blank" rel="noopener">Open campaign rules </a></div></div>
+        <div class="field"><label for="pm-text">Caption</label><textarea id="pm-text" style="min-height:70px">${esc(c.text)}</textarea></div>
+        <div class="field"><label for="pm-tags">#⃣ Hashtags</label><input type="text" id="pm-tags" style="width:100%" value="${esc(c.hashtags)}"></div>
+        <div class="field"><label for="pm-title">YouTube title</label><input type="text" id="pm-title" style="width:100%" maxlength="100" value="${esc(c.title)}"></div>
+        <div class="field"><span class="label">Post to</span><div class="plats">${plats}</div>
+          ${c.accounts.some(a => !a.connected) ? '<div class="fc-hint">Connect more platforms in the Accounts tab.</div>' : ""}</div>
+        <div class="field"><span class="label">Final caption</span><pre id="pm-final"></pre><div id="pm-check" class="msg"></div></div>
+        <div class="actions" style="margin-top:0">
+          <button class="btn-sun" id="pm-manual" onclick="postManually()">I'll post it on TikTok myself</button>
+          <button class="primary-soft" id="pm-go" onclick="approvePost()" style="padding:11px 16px">Approve &amp; Post via API</button>
+        </div>
+        <div class="fc-hint">"Post it myself" copies the caption, shows the video file and opens TikTok's upload page.
+          ClipBot then finds your post on its own and tracks views, likes and earnings.</div>
+        <div class="msg" id="pm-msg"></div>
+      </div>
+    </div>`;
+  document.getElementById("pm-camp").addEventListener("change", campChanged);
+  for (const id of ["pm-text", "pm-tags", "pm-req"]) document.getElementById(id).addEventListener("input", preview);
+  campChanged(true);
+}
+function closePost() { document.getElementById("postm").hidden = true; document.getElementById("pm-body").innerHTML = ""; PM = null; load(); }
+document.getElementById("postm").addEventListener("click", ev => { if (ev.target.id === "postm") closePost(); });
+document.addEventListener("keydown", ev => { if (ev.key === "Escape" && PM) closePost(); });
+
+function curCamp() { const id = document.getElementById("pm-camp").value; return PM.campaigns.find(x => x.id === id) || null; }
+function tagsOf(s) { return (s || "").split(/[\s,]+/).filter(Boolean).map(t => "#" + t.replace(/^#+/, "")); }
+function campChanged(first) {
+  const c = curCamp();
+  document.getElementById("pm-req").value = c ? c.required_tags.join(" ") : "";
+  const link = document.getElementById("pm-camp-link");
+  link.hidden = !c; if (c) link.href = c.url;
+  document.getElementById("pm-camp-hint").textContent = c ? `Platforms this campaign pays for: ${c.platforms.join(", ") || "not listed"}` : "Not tied to a paid campaign.";
+  if (c && first !== true) {   // make sure the required tags are in the hashtag box
+    const have = new Set(tagsOf(document.getElementById("pm-tags").value).map(t => t.toLowerCase()));
+    const add = c.required_tags.filter(t => !have.has(t.toLowerCase()));
+    if (add.length) document.getElementById("pm-tags").value = (add.join(" ") + " " + document.getElementById("pm-tags").value).trim();
+  }
+  preview();
+}
+function preview() {
+  const text = document.getElementById("pm-text").value.trim(), tags = tagsOf(document.getElementById("pm-tags").value);
+  document.getElementById("pm-final").textContent = (text + (tags.length ? "\n\n" + tags.join(" ") : "")).trim();
+  const have = new Set(tags.map(t => t.toLowerCase()));
+  const req = tagsOf(document.getElementById("pm-req").value);
+  const missing = req.filter(t => !have.has(t.toLowerCase()));
+  const chk = document.getElementById("pm-check");
+  chk.className = "msg " + (missing.length ? "bad" : "good");
+  chk.textContent = !req.length ? "No required hashtags saved for this campaign. Check its rules page." :
+    missing.length ? "Missing required: " + missing.join(" ") : "All required hashtags included";
+}
+async function saveReq() {
+  const c = curCamp(); if (!c) return;
+  const r = await fetch(`/api/campaigns/${encodeURIComponent(c.id)}/tags`, { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ tags: document.getElementById("pm-req").value }) });
+  const j = await r.json(); if (r.ok) { c.required_tags = j.tags; campChanged(); }
+}
+async function approvePost() {
+  const msg = document.getElementById("pm-msg");
+  const platforms = [...document.querySelectorAll("input[name=plat]:checked")].map(x => x.value);
+  if (!platforms.length) { msg.className = "msg bad"; msg.textContent = "Pick at least one platform."; return; }
+  const btn = document.getElementById("pm-go"); btn.disabled = true;
+  const r = await fetch(`/api/clips/${PM.clip_id}/post`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+    platforms, campaign_id: document.getElementById("pm-camp").value || null, text: document.getElementById("pm-text").value,
+    hashtags: document.getElementById("pm-tags").value, title: document.getElementById("pm-title").value }) });
+  const j = await r.json(); btn.disabled = false;
+  if (!r.ok) { msg.className = "msg bad"; msg.textContent = "" + j.detail; return; }
+  msg.className = "msg good";
+  msg.innerHTML = `Approved! Uploading to ${platforms.map(p => PLAT[p]).join(", ")}. Track it in <a href="#posts" onclick="closePost();showTab('posts')">Posts</a>.` +
+    (platforms.includes("tiktok") ? "<br>TikTok: open the app, tap the inbox notification, paste the caption and post." : "");
+}
+
+async function postManually() {
+  const msg = document.getElementById("pm-msg");
+  const btn = document.getElementById("pm-manual"); btn.disabled = true;
+  const r = await fetch(`/api/clips/${PM.clip_id}/manual`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+    platform: "tiktok", campaign_id: document.getElementById("pm-camp").value || null, text: document.getElementById("pm-text").value,
+    hashtags: document.getElementById("pm-tags").value, title: document.getElementById("pm-title").value }) });
+  const j = await r.json(); btn.disabled = false;
+  if (!r.ok) { msg.className = "msg bad"; msg.textContent = "" + j.detail; return; }
+  let copied = true;
+  try { await navigator.clipboard.writeText(j.caption); } catch { copied = false; }
+  fetch(`/api/posts/${j.post_id}/reveal`, { method: "POST" });
+  window.open("https://www.tiktok.com/tiktokstudio/upload", "_blank", "noopener");
+  msg.className = "msg good";
+  msg.innerHTML = `Ready to post! ${copied ? "The caption is copied." : "Copy the caption from the box above."} The video file is highlighted in a folder window,
+    and <a href="https://www.tiktok.com/tiktokstudio/upload" target="_blank" rel="noopener">TikTok's upload page</a> opened in a new tab
+    (click that link if it didn't): drag the file in, paste the caption, post.<br>
+    ClipBot will find your post on its own (Posts) and start tracking it.`;
+}
+
+// ---------------- posts tab ----------------
+const POST_STATUS = { queued: "Queued", uploading: "Uploading", in_drafts: "In TikTok drafts: post it in the app",
+                      manual: "Waiting for you to post it", posted: "Live", failed: "Failed" };
+const num = v => v == null ? "–" : Number(v).toLocaleString();
+async function loadPosts() {
+  const list = document.getElementById("list");
+  const rows = await (await fetch("/api/posts")).json();
+  POSTS = rows;
+  if (!rows.length) { list.innerHTML = '<div class="empty"><div class="horizon"></div>No posts yet. Open Clips and hit Approve &amp; Post.</div>'; return; }
+  const unsub = rows.filter(r => r.status === "posted" && !r.submitted && r.campaign_name).length;
+  list.innerHTML = (unsub ? `<div class="note" style="margin-bottom:12px">${unsub} live post${unsub > 1 ? "s" : ""} not submitted to ${unsub > 1 ? "their campaigns" : "its campaign"} yet.</div>` : "") +
+    rows.map((r, i) => `
+    <article class="card" style="grid-template-columns:1fr;animation-delay:${Math.min(i, 12) * 40}ms">
+      <div>
+        <div class="top"><span class="name">${PLAT[r.platform] || r.platform} · ${esc(r.user_name || "")}</span><span class="when">${when(r.posted_at || r.queued_at)}</span></div>
+        <div class="title">${esc(r.hook || r.title || "")}</div>
+        <div><span class="chip">${esc(POST_STATUS[r.status] || r.status)}</span>
+          ${r.platform_status ? `<span class="chip">TikTok: ${esc(TT_STATUS[r.platform_status] || r.platform_status)}</span>` : ""}
+          ${r.status === "in_drafts" && !r.publish_id ? '<span class="chip">TikTok status unknown (sent before tracking existed)</span>' : ""}
+          ${r.campaign_name ? `<span class="chip">${esc(r.campaign_name)}</span>` : ""}
+          <span class="chip">1h ${num(r.views_1h)} · 24h ${num(r.views_24h)} · 7d ${num(r.views_7d)} · now ${num(r.views_latest)}</span>
+          ${r.status === "posted" ? `<span class="chip">${num(r.likes_latest)} · ${num(r.comments_latest)} · ${num(r.shares_latest)}${r.engagement != null ? ` · ${r.engagement}% engagement` : ""}</span>` : ""}
+          ${r.campaign_name && r.campaign_type !== "pool" ? `<span class="chip">≈ $${(r.est_net || 0).toFixed(2)} net</span>` : ""}
+          ${r.submitted ? '<span class="chip badge-draft">Submitted</span>' : ""}</div>
+        ${r.error ? `<div class="note">${esc(r.error)}</div>` : ""}
+        <div class="actions">
+          ${r.url ? `<a class="primary" href="${esc(r.url)}" target="_blank" rel="noopener">Open post</a><button onclick="copyField(${r.id},'url')">Copy link</button>` : ""}
+          <button onclick="copyField(${r.id},'caption')">Copy caption</button>
+          ${r.status === "posted" && r.campaign_name ? `<button onclick="postAct(${r.id},'submitted')">${r.submitted ? "Unmark submitted" : "Mark submitted"}</button>` : ""}
+          ${r.campaign_url && r.status === "posted" && !r.submitted ? `<a href="${esc(r.campaign_url)}" target="_blank" rel="noopener" onclick="submitClick('post', ${r.id}, '${esc(r.url || "")}')">Submit on campaign </a>` : ""}
+          ${r.status === "manual" ? `<button onclick="postAct(${r.id},'reveal')">Show video file</button>
+             <a href="https://www.tiktok.com/tiktokstudio/upload" target="_blank" rel="noopener">⬆ Open TikTok upload</a>
+             <button onclick="pasteLink(${r.id})">Paste TikTok link</button>
+             <button onclick="checkNow()">Find my post now</button>` : ""}
+          ${r.status === "in_drafts" ? `<button onclick="pasteLink(${r.id})">Paste TikTok link</button>
+             <button onclick="checkNow()">Check TikTok now</button>
+             <button onclick="postAct(${r.id},'resend')">Send to TikTok again</button>` : ""}
+          ${r.status === "posted" ? `<button onclick="setViews(${r.id})">Update views</button>` : ""}
+          ${r.status === "failed" ? `<button onclick="postAct(${r.id},'retry')">Retry</button>` : ""}
+          ${["in_drafts", "manual", "queued", "failed"].includes(r.status) ? `<button onclick="postAct(${r.id},'cancel')">Cancel this upload</button>` : ""}
+        </div>
+      </div>
+    </article>`).join("");
+}
+const TT_STATUS = { PROCESSING_UPLOAD: "processing", PROCESSING_DOWNLOAD: "processing", SEND_TO_USER_INBOX: "in your TikTok inbox",
+                    PUBLISH_COMPLETE: "posted", FAILED: "failed" };
+async function checkNow() { await fetch("/api/posts/check", { method: "POST" }); loadPosts(); }
+async function postAct(id, what) { await fetch(`/api/posts/${id}/${what}`, { method: "POST" }); loadPosts(); }
+async function pasteLink(id) {
+  const url = prompt("Paste the TikTok link of the post (after you posted it in the app):");
+  if (!url) return;
+  const r = await fetch(`/api/posts/${id}/link`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url }) });
+  if (!r.ok) alert((await r.json()).detail);
+  loadPosts();
+}
+let POSTS = [];
+function copyField(id, field) { const r = POSTS.find(x => x.id === id); if (r) copyText(r[field] || ""); }
+async function setViews(id) {
+  const v = prompt("Current view count (from the app):");
+  if (v == null || v.trim() === "") return;
+  const r = await fetch(`/api/posts/${id}/views`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ views: v }) });
+  if (!r.ok) alert((await r.json()).detail);
+  loadPosts();
+}
+// Clicking any Submit button opens the campaign page (the link itself), copies your TikTok link to paste
+// there, and marks the post submitted, so you never have to remember "Mark submitted". Undo is one click.
+async function submitClick(kind, id, link) {
+  if (kind === "clip") {
+    const c = (CLIPS || []).find(x => x.id === id) || {};
+    if (!c.posted) { flash("Post this clip on TikTok first. Then click Submit and ClipBot marks it submitted for you."); return; }
+    link = c.posted_url || "";
+  }
+  if (link) { try { await navigator.clipboard.writeText(link); } catch {} }
+  const url = kind === "clip" ? `/api/clips/${id}/submitted?set=1` : `/api/posts/${id}/submitted?set=1`;
+  try { await fetch(url, { method: "POST" }); } catch { flash("Couldn't reach ClipBot to mark it submitted."); return; }
+  flash((link ? "Your TikTok link is copied: paste it on the campaign page. " : "Paste your TikTok link on the campaign page. ") +
+        "Marked as submitted.", () => fetch(url.replace("set=1", "set=0"), { method: "POST" }).then(() => show === "posts" ? loadPosts() : loadClips()));
+  show === "posts" ? loadPosts() : loadClips();
+}
+
+// small message at the bottom of the screen, with an optional Undo button
+function flash(text, undo) {
+  let el = document.getElementById("flash");
+  if (!el) {
+    el = document.createElement("div"); el.id = "flash";
+    el.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9999;max-width:min(560px,calc(100vw - 32px));" +
+      "padding:12px 16px;border-radius:12px;background:var(--bg,#04050b);color:var(--ink,#e6e9f2);border:1px solid var(--sun,#f2c27a);" +
+      "box-shadow:0 8px 30px rgba(0,0,0,.35);font-size:14px;display:flex;gap:12px;align-items:center";
+    document.body.appendChild(el);
+  }
+  el.innerHTML = ""; const span = document.createElement("span"); span.textContent = text; el.appendChild(span);
+  if (undo) {
+    const b = document.createElement("button"); b.textContent = "Undo";
+    b.onclick = () => { undo(); el.remove(); }; el.appendChild(b);
+  }
+  clearTimeout(flash.t); flash.t = setTimeout(() => el.remove(), 9000);
+}
+
+async function copyText(t) { try { await navigator.clipboard.writeText(t); } catch { prompt("Copy this:", t); } }
+
+// ---------------- accounts tab ----------------
+const SETUP = {
+  tiktok: "developers.tiktok.com your app (Sandbox) Login Kit redirect <code>http://localhost:3455/callback/</code> + Content Posting API (Upload). Scope needed: video.upload.",
+  youtube: "console.cloud.google.com enable YouTube Data API v3 OAuth client (Desktop app) download JSON to <code>ClipBot\\secrets\\youtube_client_secret.json</code>.",
+  instagram: "developers.facebook.com app with Instagram API (Facebook Login) redirect <code>http://localhost:3456/callback/</code>. Needs an Instagram Creator account linked to a Facebook Page.",
+};
+async function loadAccounts() {
+  const list = document.getElementById("list");
+  const rows = await (await fetch("/api/accounts")).json();
+  list.innerHTML = rows.map(a => `
+    <article class="card" style="grid-template-columns:1fr">
+      <div>
+        <div class="top"><span class="name">${PLAT[a.platform]}</span>
+          <span class="chip ${a.connected ? "badge-draft" : ""}">${a.connected ? "Connected" + (a.account ? ": " + esc(a.account) : "") : a.connecting ? "Waiting for sign-in…" : "Not connected"}</span></div>
+        ${a.platform === "tiktok" && a.connected ? `<div class="meta">Drafts waiting in TikTok: ${a.pending_drafts}/${a.pending_limit} (TikTok's 24h limit)</div>
+          <div class="fc-hint">${a.auto_views ? "Views are read automatically." : "Your app doesn't have video.list, so after posting: Paste TikTok link, and Update views now and then (Posts)."}</div>` : ""}
+        ${!a.configured ? `<div class="note">${esc(a.setup_hint)}</div><div class="fc-hint">${SETUP[a.platform]}</div>` : ""}
+        ${a.error ? `<div class="note">${esc(a.error)}</div>` : ""}
+        <div class="actions">
+          ${a.connected ? `<button onclick="acct('${a.platform}','disconnect')">Disconnect</button>`
+                        : `<button class="primary-soft" ${a.configured ? "" : "disabled"} onclick="acct('${a.platform}','connect')">Connect ${PLAT[a.platform]}</button>`}
+        </div>
+      </div>
+    </article>`).join("");
+  if (rows.some(a => a.connecting)) setTimeout(() => { if (show === "accounts") loadAccounts(); }, 2500);
+}
+async function acct(p, what) {
+  const r = await fetch(`/api/accounts/${p}/${what}`, { method: "POST" });
+  if (!r.ok) alert((await r.json()).detail);
+  loadAccounts();
+}
+function showTab(name) { const b = document.querySelector(`#tabs button[data-show="${name}"]`); if (b) b.click(); }
+
+// ---------------- your time (for earnings per hour) ----------------
+let lastInput = Date.now();
+for (const ev of ["pointerdown", "keydown", "scroll", "pointermove"]) addEventListener(ev, () => { lastInput = Date.now(); }, { passive: true });
+setInterval(() => {
+  if (document.visibilityState === "visible" && Date.now() - lastInput < 120000)
+    fetch("/api/worktime", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ seconds: 60 }) }).catch(() => {});
+}, 60000);
+
+// ---------------- discover tab: everyone live on Twitch (and YouTube with a key) ----------------
+let DQ = "", DP = "", dTimer;
+async function loadDiscover() {
+  const list = document.getElementById("list");
+  if (!document.getElementById("dlist")) {
+    list.innerHTML = `
+      <div class="dbar">
+        <input type="text" id="dq" placeholder="Search streamers, titles or games" aria-label="Search live streams" value="${esc(DQ)}">
+        <select id="dp" aria-label="Platform">
+          <option value="">All platforms</option><option value="twitch">Twitch</option><option value="youtube">YouTube</option>
+        </select>
+        <span class="dcount" id="dcount"></span>
+      </div>
+      <div class="note eclipse" id="dnote" hidden></div>
+      <div id="dlist"></div>`;
+    document.getElementById("dp").value = DP;
+    document.getElementById("dq").addEventListener("input", ev => { DQ = ev.target.value; clearTimeout(dTimer); dTimer = setTimeout(fillDiscover, 250); });
+    document.getElementById("dp").addEventListener("change", ev => { DP = ev.target.value; fillDiscover(); });
+  }
+  fillDiscover();
+}
+async function fillDiscover() {
+  let d;
+  try { d = await (await fetch(`/api/discover?platform=${encodeURIComponent(DP)}&q=${encodeURIComponent(DQ)}`)).json(); }
+  catch { document.getElementById("dlist").innerHTML = '<div class="empty">Lost contact with ClipBot.</div>'; return; }
+  document.getElementById("dcount").textContent = `${d.rows.length} live · Twitch ${d.counts.twitch} · YouTube ${d.counts.youtube}`;
+  const note = document.getElementById("dnote");
+  note.hidden = d.youtube_enabled;
+  note.textContent = "YouTube discovery is off. Add a YouTube Data API key to .env (YOUTUBE_API_KEY=...) to include YouTube Live streams.";
+  document.getElementById("dlist").innerHTML = d.rows.length ? d.rows.map(r => `
+    <article class="card drow">
+      <div class="dview">${Number(r.viewers).toLocaleString()}<span>viewers</span></div>
+      <div>
+        <div class="top"><span class="name">${esc(r.name)} <span class="plat-tag">${r.platform === "youtube" ? "YouTube" : "Twitch"}</span></span>
+          <span class="when">${esc(r.category || "")}</span></div>
+        <div class="title">${esc(r.title || "")}</div>
+        <div>
+          ${r.watched ? '<span class="chip badge-draft">Watching</span>' : ""}
+          ${r.campaign ? `<span class="chip badge-draft">Campaign: ${esc(r.campaign)}</span>` : '<span class="chip">No paid campaign</span>'}
+          ${r.can_clip ? '<span class="chip badge-draft">ClipBot clips this streamer</span>' : ""}
+          ${r.sports ? '<span class="chip">Sports reaction</span>' : ""}
+          ${r.restream ? '<span class="chip">Possible restream: do not clip</span>' : ""}
+        </div>
+        <div class="actions">
+          ${r.in_config ? '<button disabled title="This streamer is in config.yaml">In your watchlist</button>'
+            : `<button class="${r.watched ? "" : "primary-soft"}" onclick="toggleWatch('${r.platform}', ${JSON.stringify(r.login).replace(/"/g, "&quot;")}, ${!r.watched})">${r.watched ? "Stop watching" : "Watch"}</button>`}
+          ${r.platform === "twitch" && !r.campaign ? `<button onclick="toggleAllow(${JSON.stringify(r.login).replace(/"/g, "&quot;")}, ${!r.can_clip})"
+              title="Clip this streamer without a paid campaign. Check their clipping rules first.">${r.can_clip ? "Stop clipping" : "Allow clipping"}</button>` : ""}
+          <a href="${esc(r.url)}" target="_blank" rel="noopener">Open stream</a>
+        </div>
+      </div>
+    </article>`).join("") : '<div class="empty">No live streams match. Try a different search.</div>';
+}
+async function toggleAllow(login, on) {
+  await fetch("/api/allow", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ login, on }) });
+  fillDiscover(); loadStatus();
+}
+async function toggleWatch(platform, login, on) {
+  await fetch("/api/watch", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ platform, login, on }) });
+  fillDiscover(); loadStatus();
+}
+
+async function act(id, what) { await fetch(`/api/moments/${id}/${what}`, {method: "POST"}); await load(); loadStatus(); }
+
+function setPlanet(login, name) {
+  planetFilter = planetFilter === login ? null : login;
+  const f = document.getElementById("filter");
+  f.classList.toggle("show", !!planetFilter);
+  f.innerHTML = planetFilter ? `Orbiting ${esc(name)} <button aria-label="Clear filter" style="all:unset;cursor:pointer">✕</button>` : "";
+  load(); loadStatus();
+}
+
+document.getElementById("system").addEventListener("click", e => {
+  const p = e.target.closest(".planet-body");
+  if (p) setPlanet(p.dataset.login, p.dataset.name);
+});
+document.getElementById("filter").addEventListener("click", () => setPlanet(planetFilter, ""));
+document.getElementById("tabs").addEventListener("click", e => {
+  const b = e.target.closest("button[data-show]");
+  if (!b) return;
+  show = b.dataset.show;
+  document.querySelectorAll("#tabs button[data-show]").forEach(x => x.classList.toggle("on", x === b));
+  load();
+});
+
+tickClock(); setInterval(tickClock, 30000);
+// deep links: #clip=<moment id> opens the studio, #clips opens the Clips tab
+function route() {
+  const h = location.hash;
+  if (h.startsWith("#clip=")) openStudio(parseInt(h.slice(6), 10));
+  else if (["#discover", "#clips", "#posts", "#accounts"].includes(h)) showTab(h.slice(1));
+}
+window.addEventListener("hashchange", route);
+load().then(loadStatus).then(route);
+setInterval(() => { load().then(loadStatus); }, 60000);
+</script>
+
+<!-- ================================================================
+     ClipBot chat assistant: a small sun in the corner. It eclipses when
+     ClipBot is paused and opens into a chat that can check on and run ClipBot.
+     ================================================================ -->
+<style>
+  #cb-sun { position: fixed; right: max(20px, env(safe-area-inset-right, 0px)); bottom: max(20px, env(safe-area-inset-bottom, 0px));
+            z-index: 1000; width: 62px; height: 62px; border: 0; padding: 0; border-radius: 50%; cursor: pointer; background: none; }
+  #cb-sun:focus-visible { outline: 2px solid var(--sun); outline-offset: 4px; }
+  #cb-sun .disc { position: absolute; inset: 9px; border-radius: 50%;
+    background: radial-gradient(circle at 38% 34%, #fff6dc 0 12%, #f7d79a 34%, #f2c27a 55%, #d98b3a 100%);
+    box-shadow: 0 0 0 1px rgba(255, 226, 170, .35), 0 0 22px 4px rgba(242, 194, 122, .45), 0 0 60px 10px rgba(242, 160, 70, .18);
+    transition: background .6s ease, box-shadow .6s ease, transform .25s ease; }
+  #cb-sun .corona { position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+    background: conic-gradient(from 0deg, transparent 0 6%, rgba(242, 194, 122, .55) 7%, transparent 8% 18%, rgba(242, 194, 122, .35) 19%,
+      transparent 20% 31%, rgba(242, 194, 122, .5) 32%, transparent 33% 44%, rgba(242, 194, 122, .3) 45%, transparent 46% 57%,
+      rgba(242, 194, 122, .55) 58%, transparent 59% 70%, rgba(242, 194, 122, .35) 71%, transparent 72% 83%, rgba(242, 194, 122, .5) 84%, transparent 85%);
+    -webkit-mask: radial-gradient(circle, transparent 54%, #000 56%, transparent 72%); mask: radial-gradient(circle, transparent 54%, #000 56%, transparent 72%);
+    animation: cb-spin 40s linear infinite; transition: opacity .6s ease; }
+  #cb-sun:hover .disc { transform: scale(1.06); }
+  #cb-sun.paused .disc { background: radial-gradient(circle at 50% 50%, #05060d 0 58%, #11131f 66%, #2a2433 100%);
+    box-shadow: 0 0 0 1.5px rgba(242, 194, 122, .85), 0 0 18px 3px rgba(242, 194, 122, .35); }
+  #cb-sun.paused .corona { opacity: .35; animation-duration: 120s; }
+  #cb-sun.open .corona { opacity: 0; }
+  #cb-sun .badge { position: absolute; top: 2px; right: 2px; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px;
+    background: #ff8a6b; color: #1a0703; font: 700 11px/20px var(--font); text-align: center; display: none;
+    box-shadow: 0 0 0 2px var(--bg); }
+  #cb-sun .badge.on { display: block; animation: cb-pop .35s ease; }
+  @keyframes cb-spin { to { transform: rotate(360deg); } }
+  @keyframes cb-pop { from { transform: scale(.4); } }
+
+  #cb-panel { position: fixed; z-index: 1001; right: max(20px, env(safe-area-inset-right, 0px)); bottom: 96px;
+    width: min(400px, calc(100vw - 32px)); height: min(600px, calc(100vh - 130px)); display: flex; flex-direction: column;
+    background: linear-gradient(180deg, rgba(14, 16, 30, .94), rgba(6, 7, 14, .96)); color: var(--ink);
+    border: 1px solid var(--rule-2); border-radius: 22px; overflow: hidden;
+    box-shadow: 0 30px 80px rgba(0, 0, 0, .55), 0 0 0 1px rgba(242, 194, 122, .06), 0 -1px 0 rgba(242, 194, 122, .25) inset;
+    backdrop-filter: blur(18px) saturate(1.3); -webkit-backdrop-filter: blur(18px) saturate(1.3);
+    transform-origin: calc(100% - 31px) calc(100% + 47px); transform: scale(.2); opacity: 0; visibility: hidden;
+    transition: transform .32s cubic-bezier(.2, .9, .25, 1.15), opacity .2s ease, visibility 0s linear .32s; }
+  #cb-panel.open { transform: none; opacity: 1; visibility: visible; transition: transform .32s cubic-bezier(.2, .9, .25, 1.15), opacity .2s ease; }
+  #cb-panel::before { content: ""; position: absolute; left: -20%; right: -20%; top: -140px; height: 220px; pointer-events: none;
+    background: radial-gradient(closest-side, rgba(242, 194, 122, .16), transparent); }
+
+  .cb-head { position: relative; display: flex; align-items: center; gap: 12px; padding: 16px 16px 12px 18px; border-bottom: 1px solid var(--rule); }
+  .cb-head .mini { width: 26px; height: 26px; border-radius: 50%; flex: none;
+    background: radial-gradient(circle at 38% 34%, #fff6dc 0 12%, #f2c27a 55%, #d98b3a 100%); box-shadow: 0 0 14px rgba(242, 194, 122, .5); }
+  .cb-head.paused .mini { background: #05060d; box-shadow: 0 0 0 1.5px var(--sun), 0 0 10px rgba(242, 194, 122, .3); }
+  .cb-head .who { flex: 1; min-width: 0; }
+  .cb-head .who b { display: block; font: 600 15px/1.2 var(--font); letter-spacing: -.01em; }
+  .cb-head .who span { font-size: 12px; color: var(--ink-2); }
+  .cb-head .who span i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #7be0a0; margin-right: 6px;
+    box-shadow: 0 0 8px #7be0a0; vertical-align: 1px; }
+  .cb-head.paused .who span i { background: var(--sun); box-shadow: 0 0 8px var(--sun); }
+  .cb-icon { width: 32px; height: 32px; border-radius: 10px; border: 0; background: transparent; color: var(--ink-2); cursor: pointer;
+    display: grid; place-items: center; }
+  .cb-icon:hover { background: rgba(255, 255, 255, .06); color: var(--ink); }
+  .cb-icon:focus-visible { outline: 2px solid var(--sun); }
+
+  .cb-log { position: relative; flex: 1; overflow-y: auto; padding: 16px 16px 8px; display: flex; flex-direction: column; gap: 10px;
+    scrollbar-width: thin; scrollbar-color: var(--rule-2) transparent; overscroll-behavior: contain; }
+  .cb-msg { max-width: 88%; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; animation: cb-in .22s ease; }
+  .cb-msg.me { align-self: flex-end; padding: 9px 13px; border-radius: 16px 16px 4px 16px; color: #1c1103;
+    background: linear-gradient(135deg, #f7d79a, #f2c27a 60%, #e5a85a); }
+  .cb-msg.bot { align-self: flex-start; padding: 2px 2px 2px 12px; border-left: 2px solid rgba(242, 194, 122, .45); }
+  .cb-msg.bot p { margin: 0 0 6px; } .cb-msg.bot p:last-child { margin-bottom: 0; }
+  .cb-msg.bot ul { margin: 2px 0 6px; padding-left: 18px; } .cb-msg.bot li { margin: 2px 0; }
+  .cb-msg.bot b { color: #fff; font-weight: 600; }
+  .cb-msg .num { color: var(--sun); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .cb-did { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .cb-did span { font-size: 12px; padding: 3px 9px; border-radius: 999px; color: #b9f3cf; background: rgba(123, 224, 160, .1);
+    border: 1px solid rgba(123, 224, 160, .25); }
+  .cb-update { align-self: stretch; display: flex; gap: 10px; align-items: baseline; font-size: 12.5px; color: var(--ink-2);
+    padding: 7px 10px; border-radius: 10px; background: rgba(242, 194, 122, .05); border: 1px dashed rgba(242, 194, 122, .18); }
+  .cb-update time { flex: none; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  .cb-day { align-self: center; font-size: 11.5px; color: var(--ink-3); padding: 4px 0; }
+  .cb-typing { align-self: flex-start; display: flex; gap: 5px; padding: 8px 2px 8px 12px; border-left: 2px solid rgba(242, 194, 122, .45); }
+  .cb-typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--sun); opacity: .3; animation: cb-dot 1.2s infinite ease-in-out; }
+  .cb-typing i:nth-child(2) { animation-delay: .15s; } .cb-typing i:nth-child(3) { animation-delay: .3s; }
+  @keyframes cb-dot { 40% { opacity: 1; transform: translateY(-3px); } }
+  @keyframes cb-in { from { opacity: 0; transform: translateY(6px); } }
+
+  .cb-hello { margin: auto 0; padding: 8px 4px 16px; text-align: left; }
+  .cb-hello h3 { margin: 0 0 6px; font: 600 20px/1.25 var(--font); letter-spacing: -.02em; }
+  .cb-hello p { margin: 0; color: var(--ink-2); font-size: 14px; }
+
+  .cb-chips { display: flex; gap: 6px; padding: 8px 14px 4px; overflow-x: auto; scrollbar-width: none; }
+  .cb-chips::-webkit-scrollbar { display: none; }
+  .cb-chips button { flex: none; font-size: 12.5px; padding: 6px 11px; border-radius: 999px; cursor: pointer; color: var(--ink);
+    background: rgba(255, 255, 255, .04); border: 1px solid var(--rule-2); transition: border-color .15s, background .15s; }
+  .cb-chips button:hover { border-color: var(--edge-hot); background: rgba(242, 194, 122, .08); }
+  .cb-chips button:focus-visible { outline: 2px solid var(--sun); }
+
+  .cb-form { display: flex; gap: 8px; align-items: flex-end; margin: 8px 12px 12px; padding: 6px 6px 6px 14px; border-radius: 16px;
+    background: rgba(255, 255, 255, .04); border: 1px solid var(--rule-2); transition: border-color .15s, box-shadow .15s; }
+  .cb-form:focus-within { border-color: var(--edge-hot); box-shadow: 0 0 0 3px rgba(242, 194, 122, .1); }
+  .cb-form textarea { flex: 1; resize: none; border: 0; outline: 0; background: transparent; color: var(--ink); font-size: 14px;
+    line-height: 1.45; padding: 7px 0; max-height: 120px; min-height: 22px; }
+  .cb-form textarea::placeholder { color: var(--ink-3); }
+  .cb-send { flex: none; width: 36px; height: 36px; border-radius: 12px; border: 0; cursor: pointer; display: grid; place-items: center;
+    color: #1c1103; background: linear-gradient(135deg, #f7d79a, #f2c27a 60%, #e5a85a); transition: opacity .15s, transform .15s; }
+  .cb-send:disabled { opacity: .35; cursor: default; }
+  .cb-send:not(:disabled):hover { transform: translateY(-1px); }
+  .cb-send:focus-visible { outline: 2px solid #fff; }
+  .cb-foot { padding: 0 16px 10px; font-size: 11px; color: var(--ink-3); }
+
+  @media (max-width: 520px) {
+    #cb-panel { right: 16px; left: 16px; width: auto; bottom: 88px; height: calc(100vh - 110px); }
+    #cb-sun { right: 16px; bottom: 16px; }
+  }
+</style>
+
+<button id="cb-sun" type="button" aria-label="Open ClipBot chat" aria-expanded="false" aria-controls="cb-panel">
+  <span class="corona"></span><span class="disc"></span><span class="badge" aria-live="polite"></span>
+</button>
+<section id="cb-panel" role="dialog" aria-label="ClipBot chat" aria-modal="false">
+  <div class="cb-head" id="cb-head">
+    <div class="mini" aria-hidden="true"></div>
+    <div class="who"><b>ClipBot</b><span id="cb-state"><i></i>Running</span></div>
+    <button class="cb-icon" id="cb-clear" type="button" title="Clear chat" aria-label="Clear chat">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg></button>
+    <button class="cb-icon" id="cb-close" type="button" title="Close" aria-label="Close chat">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div class="cb-log" id="cb-log" aria-live="polite"></div>
+  <div class="cb-chips" id="cb-chips"></div>
+  <form class="cb-form" id="cb-form" autocomplete="off">
+    <textarea id="cb-input" rows="1" placeholder="Ask anything, or tell me what to do" aria-label="Message ClipBot"></textarea>
+    <button class="cb-send" id="cb-send" type="submit" aria-label="Send" disabled>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+  </form>
+  <div class="cb-foot" id="cb-foot">Runs on Claude Haiku. It can pause, retry and check on things, but never posts for you.</div>
+</section>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const sun = $("cb-sun"), panel = $("cb-panel"), log = $("cb-log"), input = $("cb-input"), send = $("cb-send");
+  const LS_SEEN = "cb-seen-updates", LS_OPEN = "cb-open";
+  const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } },
+                  set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+  let paused = false, busy = false, loaded = false, unread = [];
+
+  // tiny, safe formatter: escape everything, then allow **bold**, "- " lists, line breaks and #clip numbers
+  function fmt(text) {
+    const lines = esc(text).split(/\n/);
+    let html = "", list = false;
+    for (const raw of lines) {
+      const line = raw.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/(^|[\s(])#(\d{1,6})\b/g, '$1<span class="num">#$2</span>');
+      const li = line.match(/^\s*[-•]\s+(.*)/);
+      if (li) { if (!list) { html += "<ul>"; list = true; } html += `<li>${li[1]}</li>`; continue; }
+      if (list) { html += "</ul>"; list = false; }
+      if (line.trim()) html += `<p>${line}</p>`;
+    }
+    return html + (list ? "</ul>" : "");
+  }
+  const scrollEnd = () => { log.scrollTop = log.scrollHeight; };
+
+  function addMsg(role, text, actions) {
+    log.querySelector(".cb-hello")?.remove();
+    const el = document.createElement("div");
+    el.className = "cb-msg " + (role === "user" ? "me" : "bot");
+    if (role === "user") el.textContent = text; else el.innerHTML = fmt(text);
+    if (actions && actions.length) {
+      const did = document.createElement("div"); did.className = "cb-did";
+      actions.forEach(a => { const s = document.createElement("span"); s.textContent = "✓ " + a; did.appendChild(s); });
+      el.appendChild(did);
+    }
+    log.appendChild(el); scrollEnd();
+  }
+  function addUpdate(u) {
+    log.querySelector(".cb-hello")?.remove();
+    const el = document.createElement("div"); el.className = "cb-update";
+    const t = document.createElement("time"); t.textContent = u.when.replace(/^\w+ \w+ \d+ /, "");
+    const s = document.createElement("span"); s.textContent = u.title;
+    el.append(t, s); log.appendChild(el); scrollEnd();
+  }
+  function hello() {
+    log.innerHTML = `<div class="cb-hello"><h3>What do you need?</h3>
+      <p>Ask how ClipBot is doing, who's live, why a clip failed, or tell me to pause, resume, retry or skip something.</p></div>`;
+  }
+
+  function setPaused(p) {
+    paused = !!p;
+    sun.classList.toggle("paused", paused);
+    $("cb-head").classList.toggle("paused", paused);
+    $("cb-state").innerHTML = `<i></i>${paused ? "Paused" : "Running"}`;
+    sun.setAttribute("aria-label", `Open ClipBot chat (ClipBot is ${paused ? "paused" : "running"})`);
+    chips();
+  }
+  function chips() {
+    const list = ["Who's live?", "How's it going?", "Best clips today", "Any problems?", paused ? "Resume" : "Pause"];
+    const box = $("cb-chips"); box.innerHTML = "";
+    list.forEach(q => { const b = document.createElement("button"); b.type = "button"; b.textContent = q;
+                        b.onclick = () => ask(q); box.appendChild(b); });
+  }
+
+  async function loadChat() {
+    const r = await fetch("/api/assistant").then(r => r.json()).catch(() => null);
+    if (!r) return;
+    setPaused(r.paused);
+    log.innerHTML = "";
+    if (!r.history.length) hello();
+    r.history.forEach(h => addMsg(h.role, h.text, h.actions));
+    loaded = true;
+  }
+
+  async function ask(text) {
+    text = (text || "").trim();
+    if (!text || busy) return;
+    busy = true; send.disabled = true; input.value = ""; grow();
+    addMsg("user", text);
+    const typing = document.createElement("div"); typing.className = "cb-typing";
+    typing.setAttribute("aria-label", "ClipBot is thinking"); typing.innerHTML = "<i></i><i></i><i></i>";
+    log.appendChild(typing); scrollEnd();
+    try {
+      const r = await fetch("/api/assistant", { method: "POST", headers: { "Content-Type": "application/json" },
+                                                body: JSON.stringify({ text }) });
+      const j = await r.json();
+      typing.remove();
+      addMsg("bot", j.reply || "No answer came back.", j.actions);
+      if ("paused" in j) setPaused(j.paused);
+      if (j.actions && j.actions.length && typeof load === "function") load();   // refresh the dashboard behind
+    } catch (e) {
+      typing.remove();
+      addMsg("bot", "I couldn't reach ClipBot. Is it still running?");
+    } finally { busy = false; send.disabled = !input.value.trim(); input.focus(); }
+  }
+
+  function open(v) {
+    panel.classList.toggle("open", v); sun.classList.toggle("open", v);
+    sun.setAttribute("aria-expanded", v); store.set(LS_OPEN, v ? "1" : "0");
+    if (v) {
+      const show = () => { unread.slice().reverse().forEach(addUpdate); markSeen(); };
+      if (!loaded) loadChat().then(show); else show();
+      setTimeout(() => input.focus(), 120);
+    }
+  }
+  function markSeen() {
+    if (unread.length) store.set(LS_SEEN, unread[0].sent_at);
+    unread = []; badge();
+  }
+  function badge() {
+    const b = sun.querySelector(".badge");
+    b.textContent = unread.length > 9 ? "9+" : unread.length;
+    b.classList.toggle("on", unread.length > 0);
+  }
+  async function pollUpdates() {
+    const since = store.get(LS_SEEN) || new Date(Date.now() - 6 * 3600e3).toISOString();
+    const r = await fetch("/api/assistant/updates?since=" + encodeURIComponent(since)).then(r => r.json()).catch(() => null);
+    if (!r) return;
+    setPaused(r.paused);
+    const known = new Set(unread.map(u => u.key));
+    const fresh = r.updates.filter(u => !known.has(u.key));
+    if (!fresh.length) return;
+    unread = fresh.concat(unread);
+    if (panel.classList.contains("open") && loaded) { fresh.slice().reverse().forEach(addUpdate); markSeen(); }
+    else badge();
+  }
+
+  function grow() { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 120) + "px"; }
+  input.addEventListener("input", () => { grow(); send.disabled = busy || !input.value.trim(); });
+  input.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(input.value); } });
+  $("cb-form").addEventListener("submit", e => { e.preventDefault(); ask(input.value); });
+  sun.addEventListener("click", () => open(!panel.classList.contains("open")));
+  $("cb-close").addEventListener("click", () => { open(false); sun.focus(); });
+  $("cb-clear").addEventListener("click", async () => { await fetch("/api/assistant/clear", { method: "POST" }); hello(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && panel.classList.contains("open")) { open(false); sun.focus(); } });
+
+  chips();
+  pollUpdates();
+  setInterval(pollUpdates, 30000);
+  if (store.get(LS_OPEN) === "1" || location.hash === "#chat") open(true);
+  window.addEventListener("hashchange", () => { if (location.hash === "#chat") open(true); });
+})();
+</script>
+</body>
+</html>

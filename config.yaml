@@ -1,0 +1,174 @@
+﻿# ClipBot configuration. Secrets (API keys, webhook) live in .env, never here.
+
+obsidian:
+  vault_path: "C:/Users/Dom LaDuca/Documents/Clip editing/Clip editing"
+  subfolder: "ClipBot"          # all ClipBot notes go inside this folder of the vault
+
+schedule:
+  campaign_scan_minutes: 120    # Content Rewards scan
+  stream_check_minutes: 5       # Twitch live check
+
+# Streamers that are ALWAYS checked, whatever they're streaming. Twitch login names (from the URL).
+watchlist:
+  twitch:
+    - kaicenat
+    - jynxzi
+    - lospollostv
+    - jankyrondo
+    - lacy
+
+# Discovery = scanning the rest of Twitch for sports-reaction streams.
+discovery:
+  enabled: true
+  min_viewers: 5000             # sports categories: ignore streams smaller than this
+  all_categories: true          # also scan the top of ALL of Twitch, any category
+  all_pages: 3                  # 100 streams per page
+  all_min_viewers: 2000         # all-of-Twitch scan: ignore streams smaller than this
+  big_stream_alert_viewers: 20000   # alert on a non-watchlist sports reaction above this
+  just_chatting_pages: 3        # 100 streams per page, sorted by viewers
+  categories_pages: 1           # pages per sports category
+  # Twitch category names (looked up to IDs automatically; a name that doesn't exist is skipped with a log line)
+  sports_categories:
+    - Sports
+    - NBA 2K26
+    - Madden NFL 26
+    - EA Sports FC 26
+    - MLB The Show 26
+    - EA Sports College Football 26
+    - Fantasy Sports
+  # Non-sports categories where a sports *title* means a watch party / reaction
+  reaction_categories:
+    - Just Chatting
+    - Special Events
+
+sports_keywords: [nba, nfl, mlb, nhl, wnba, ufc, ncaa, cfb, "college football", "march madness",
+  "super bowl", "world cup", "champions league", "premier league", playoffs, "game 7", finals,
+  "all-star", "all star", "draft", "combine", "monday night football", mnf, "thursday night football",
+  tnf, "sunday night football", snf, "fantasy football", 2k, madden, fifa, "fc 26", "the show",
+  boxing, "fight night", "march madness", "bowl game"]
+reaction_keywords: ["watch party", watchparty, reacts, reacting, reaction, react, "live reaction",
+  watching, "watch along", watchalong, "co-stream", costream, "viewing party", "watch-along"]
+# Titles with these words look like pirated broadcast restreams: never alerted, never clipped.
+restream_red_flags: ["full game", "full match", "free stream", "stream free", "free live", "hd stream",
+  "24/7", "watch free", "live free", "link in bio", "link in chat"]
+
+campaigns:
+  min_seconds_between_requests: 5   # politeness delay for marketplace sites
+  cache_minutes: 30                 # reuse a fetched page for this long
+  low_budget_pct: 20                # alert when a matching campaign drops below this % budget left
+  # A campaign "matches" if its category is here, or its text mentions a watchlist streamer or keyword
+  match_categories: [Streamer, Twitch, Sports, "Sports Highlights", "Fan Page"]
+  match_keywords: [streamer, stream, twitch, kick, react, reaction, sports, nba, nfl, "watch party"]
+  # Manual fixes for auto-detected campaign -> streamer links
+  streamer_links: {}                # e.g. {"<campaign id>": ["kaicenat"]}
+  ignore_streamer_links: [core, blizzard, joey, xshot, aspire]   # Twitch logins wrongly linked to campaigns
+
+scoring:
+  no_campaign_factor: 0.25    # a stream with no paid campaign keeps 25% of the "money" part
+  rate_ref: 3.0               # $ per 1K that counts as top rate
+  cap_ref: 100.0              # $ cap per post that counts as top cap
+  viewers_ref: 100000         # live viewers that count as max
+  sports_bonus: 1.0           # sports reactions score up to 2x non-sports
+  unmatched_campaign_factor: 0.5
+  pool_rate_equivalent: 1.0   # pool (non-CPM) campaigns are scored like this $/1K
+
+notifications:
+  discord: true
+  toast: true
+  max_per_hour: 12            # extra alerts are held back and summarized
+
+# ---------------------------------------------------------------- Phase 2: moment finder
+moments:
+  enabled: true
+  dashboard_port: 8765          # http://localhost:8765 (only reachable from this PC)
+  chat:                         # anonymous read-only Twitch chat, spike = sudden jump in message rate
+    window_seconds: 15
+    baseline_minutes: 5
+    spike_multiplier: 3.0       # spike when a 15s window has 3x the usual messages...
+    min_messages: 25            # ...and at least this many
+    cooldown_seconds: 90
+    warmup_minutes: 2           # learn a channel's normal rate before flagging spikes
+  clips_poll_minutes: 15
+  min_clip_views: 10            # ignore Twitch clips with fewer views
+  process_every_minutes: 2
+  vod_delay_minutes: 4          # wait so the VOD has caught up before fetching audio
+  max_per_run: 8                # moments analyzed per run (transcription is CPU-heavy)
+  extra_chat_channels: 10       # also watch chat on the 10 biggest discovered streams (more moment options)
+  window_before_seconds: 40     # audio fetched before a chat spike (chat reacts late)
+  window_after_seconds: 20
+  whisper_model: small.en       # base.en is faster but less accurate
+  ffmpeg_path: null             # null = find ffmpeg on PATH
+  prelim_threshold: 30          # signal score needed before asking Claude
+  alert_threshold: 80           # Discord/toast alert for moments Claude scores this high
+  keep_days: 7                  # forget unstarred moments after this
+  max_age_hours: 72             # still analyze moments up to 3 days old (e.g. after the PC was asleep)
+  claude:
+    screen_model: claude-haiku-5-5   # scores every moment (cheap)
+    final_model: claude-opus-5-5     # re-scores moments the screen model rates >= final_threshold
+    final_threshold: 70
+    daily_budget_usd: 0.50           # stop calling Claude for the day after this
+    credit_usd: 5.00                 # what you loaded on console.anthropic.com (dashboard fuel gauge)
+    credit_used_before_usd: 0.0124   # spent during setup tests on 2026-12-02, outside ClipBot's log
+    low_credit_alert_pct: 80         # one Discord alert when this % of the credit is used
+
+# Who ClipBot may download footage/audio from (Phase 2 audio, Phase 3 clipping):
+# streamers with an active paid campaign are allowed automatically; add others here only after
+# you've checked their clipping policy allows it.
+compliance:
+  skip_streamers: [emiru, extraemily]   # never clip these, even with a campaign (you chose)
+  allowed_streamers: [jynxzi, jankyrondo, kaicenat]   # clip these even without a paid campaign (you confirmed)
+
+# ---------------------------------------------------------------- Phase 3: clipper
+clipper:
+  output_dir: null              # null = C:\Users\Dom LaDuca\ClipBot\clips
+  auto_draft: true              # ClipBot clips moments by itself (campaign / allowed streamers only)
+  auto_draft_min_score: 40      # Claude score needed for an automatic clip (raise for fewer, better clips)
+  focus_streamers: [jynxzi, kaicenat, lacy]   # ONLY these get auto-clipped (you chose 2026-12-23). Others still show up
+                                        # in Moments and you can clip them by hand. Empty list = auto-clip everyone allowed.
+  auto_facecam: true            # find the facecam with face detection when you haven't drawn one
+  backfill_hours: 72            # also auto-clip good moments from the last 72h that weren't clipped yet
+  auto_max_seconds: 28          # longest automatic clip (your 15-25s clips beat the 40-60s ones)
+  hook_seconds: 4               # how long the hook text stays on screen (0 = whole clip)
+  default_layout: centered      # centered = whole stream in the middle, blurred clip above and below
+                                # (sports reactions always use facecam so no TV broadcast shows); or facecam / stacked
+  centered_zoom: 1.0            # 1.0 = whole screen; 1.2 = zoom in a bit (smaller background bands, edges cropped)
+  crf: 17                       # video quality: lower = sharper and bigger files (17 = high quality)
+  preset: slow                  # x264 effort: slow = better quality per MB (renders take ~2x longer)
+  fps: 60                       # 60 = smooth motion (TikTok supports 60 fps); 30 = smaller files
+
+# ---------------------------------------------------------------- Phase 4: posting
+# Nothing is posted until you click "Approve & Post" in the dashboard.
+poster:
+  default_hashtags: [clips, streamer, viral]   # added after the campaign's required tags and the streamer tag
+  max_hashtags: 8
+  min_gap_minutes: 120          # dashboard warns if you post sooner than this after your last TikTok post
+  platform_fee: 0.10            # Content Rewards' fee, used in the weekly earnings estimate
+  track_every_minutes: 10       # view checks (1h / 24h / 7d milestones) + TikTok draft linking
+  tiktok_scopes: [user.info.basic, video.upload, video.list]   # must match the scopes enabled in your TikTok app
+  tiktok_redirect_uri: "http://localhost:3455/callback/"   # must match Login Kit -> Redirect URI exactly
+
+# ---------------------------------------------------------------- YouTube Live discovery
+# Needs YOUTUBE_API_KEY in .env (Google Cloud > YouTube Data API v3 > API key). Default quota is
+# 10,000 units/day and each search costs 100, so: 4 searches every 90 min = about 6,400 units/day.
+youtube:
+  enabled: true
+  discovery_minutes: 90
+  queries: [watch party, live reaction, nba live, gaming live]
+  per_query: 25
+  region: US
+  min_viewers: 500
+
+# ---------------------------------------------------------------- daily clip report
+# Every day at this time: Discord message + Obsidian note (ClipBot/Reports/<date>) + a
+# clips/Ready to post/<date>/ folder with each clip and its caption .txt, ready to post by hand.
+reports:
+  daily_time: "04:00"           # 24-hour clock: 04:00 = 4:00 AM (16:00 would be 4:00 PM)
+
+# ---------------------------------------------------------------- power
+power:
+  keep_awake: plugged_in        # stop Windows from sleeping while ClipBot works: plugged_in | always | never
+
+# ---------------------------------------------------------------- streamers
+streamers:
+  pronouns:                     # told to Claude so hooks and titles get them right
+    lacy: he/him
